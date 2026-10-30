@@ -115,6 +115,22 @@ Está desactivado por defecto (`routing.mode: "off"`): se usa siempre el ejecuto
 
 Si durante una tarea se agota la cuota, el proveedor devuelve un límite de velocidad («Rate limit exceeded»), faltan credenciales o el modelo ya no existe, Cada **gratuita** se prueba dos veces seguidas (con 5 s de pausa) si falla por cuota, saldo, límite de velocidad o un fallo pasajero de conexión, y a la segunda salta a la siguiente; si el error ya dice cuándo se restablece la cuota, salta sin reintentar. La **IA de pago** se prueba hasta tres veces (pausas de 5 y 15 s) solo ante un fallo pasajero (límite de velocidad, red, 502/503/504, saturación); un error definitivo (saldo insuficiente, credenciales, modelo inexistente) la detiene a la primera. Si la IA de pago sigue fallando, la tarea **se detiene y se te pregunta qué IA usar**: nunca continúa sola con otra. Si falta la sesión o el modelo ya no existe, salta sin reintentar. El informe de una tarea detenida pide preguntar al usuario (nunca se continúa con otra IA sin su decisión). Cada tarea nueva empieza de nuevo por arriba y vuelve a los gratuitos cuando estén disponibles. `agentrelay watch` muestra los cambios (⇄); el informe incluye la sección «Enrutado» con los cambios, si hubo gasto y el aviso de privacidad. Una tarea que fija `model` no se enruta.
 
+### Conectar OpenCode Go y cambiar de cuenta
+
+OpenCode Go se conecta con una **clave de API**, no con un login por código de dispositivo. Copia la clave en la consola de OpenCode (https://opencode.ai/console) con la cuenta que tenga la suscripción Go; si esa dirección no abre, prueba https://opencode.ai/zen. Hace falta OpenCode 2.x (`opencode --version`).
+
+```sh
+opencode auth login     # elige «OpenCode Go» en la lista y pega la clave
+```
+
+En Windows/PowerShell el comando es `opencode.cmd`.
+
+**Cambiar de cuenta o de clave:** `opencode auth list` muestra lo guardado; `opencode auth logout` abre un selector donde eliges el proveedor o la cuenta que sobra; después `opencode auth login` otra vez con la clave de la cuenta nueva. La documentación de OpenCode no describe cómo reemplazar una clave guardada: esta secuencia es la que se ha comprobado que funciona. Con varias cuentas del mismo proveedor, `opencode auth switch` cambia la activa.
+
+**Comprobar:** `agentrelay orden` (en Windows, `agentrelay.cmd orden`) debe mostrar la línea «DeepSeek Flash · suscripción de OpenCode Go» como `disponible`, no `sin configurar`.
+
+`agentrelay login opencode` no acepta `--device`: solo abre el asistente `opencode auth login`.
+
 ## 4. Revisar y decidir
 
 Normalmente lo hace el orquestador, pero puedes hacerlo tú:

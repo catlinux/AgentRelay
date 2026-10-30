@@ -21,6 +21,8 @@ Necesitan al usuario en casa o una clave:
 
 Mejoras acordadas:
 
+- [ ] **Cambiar de cuenta de OpenCode Go con un solo comando** (p. ej. `agentrelay cuenta go [<n>]`, como `cuenta` para Luna): listar las claves guardadas de OpenCode Go con su etiqueta, marcar la activa y cambiarla con `opencode auth switch`; `orden` debe mostrar qué cuenta está activa. Hoy hay que hacer `logout` y `login` a mano. Dos cuentas previstas: marc.catlinux (actual) y msanchogin (la anterior). Falta guardar la segunda clave con otra etiqueta y comprobar que `auth switch` la selecciona.
+- [ ] **Cambiar la IA de pago de OpenCode entre DeepSeek V4.1 Flash y GPT-6 Luna** sin editar la configuración: ya existen `agentrelay orden pago deepseek-flash-go` / `luna-go` y el menú de `agentrelay orden`; comprobar que `luna-go` funciona con la cuenta de Go y documentarlo en el manual.
 - [ ] Grok Build (xAI) como ejecutor: **en espera, no se integra por ahora**. Técnicamente encaja (`grok -p` y `--output-format streaming-json`), pero la cuota gratuita no está publicada y es dudosa (necesita una suscripción de X), y en julio de 2026 se descubrió que subía repositorios enteros con `.env` a xAI. Reabrir si xAI publica la cuota gratuita y aclara la privacidad.
 
 - [ ] Afinar la detección de cuota agotada con el texto real de cada ejecutor (Antigravity y OpenCode se detectan hoy con patrones genéricos).
