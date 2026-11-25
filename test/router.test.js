@@ -107,6 +107,7 @@ test('executorFor conserva los ajustes del mismo tipo y usa los valores por defe
   assert.equal(codexApi.forceApi, true);
 
   const codexFree = executorFor({ type: 'codex', model: 'gpt-free', api: false }, base);
+  assert.equal(executorFor({ type: 'codex', model: 'gpt-free', api: false }, { ...base, sandbox: false }).sandbox, false);
   assert.equal(codexFree.apiFallback, false);
   assert.equal(codexFree.forceApi, false);
 });

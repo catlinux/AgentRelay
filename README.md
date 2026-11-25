@@ -84,6 +84,7 @@ Para cambiar de IA: `agentrelay use`. Para ver dónde estás: `agentrelay status
 ## Seguridad
 
 - El ejecutor trabaja con **aprobación automática** dentro del repositorio: puede editar archivos y ejecutar comandos. Úsalo en repositorios que controles.
+- Codex se ejecuta aislado salvo que lo desactives en tu configuración personal (`executor.sandbox`, ver [el manual](docs/MANUAL.md)).
 - AgentRelay no hace commits, stash, checkout ni push, y no toca el índice de git.
 - Se niega a delegar si hay cambios sin confirmar, y detecta si el ejecutor crea commits o toca archivos protegidos.
 - Las credenciales no se guardan en AgentRelay: las gestiona cada ejecutor.

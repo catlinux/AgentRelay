@@ -53,6 +53,7 @@ export function configTemplate({ scope } = {}) {
     lines.push(...option('thinking', DEFAULT_CONFIG.executor.thinking, 'Esfuerzo de razonamiento enviado al ejecutor.', 'null, low, medium, high, xhigh o max', 'bajo = low, medio = medium, alto = high, extremo = xhigh; max es el máximo. null conserva el esfuerzo predeterminado del ejecutor. Usa low en tareas sencillas y high en tareas difíciles.', '    '));
     lines.push(...option('timeoutSeconds', DEFAULT_CONFIG.executor.timeoutSeconds, 'Tiempo máximo de ejecución del agente, en segundos.', 'número positivo', 'auméntalo para tareas largas.', '    '));
     lines.push(...option('network', DEFAULT_CONFIG.executor.network, 'Permite al ejecutor Codex acceder a internet desde su sandbox (consultar páginas y APIs).', 'booleano', 'desactívalo con agentrelay set executor.network false si no quieres que el ejecutor use la red.', '    '));
+    lines.push(...option('sandbox', DEFAULT_CONFIG.executor.sandbox, 'Aislamiento de Codex. Con false trabaja sin él y puede leer y modificar todo lo que alcance tu usuario; solo para equipos donde no puede crearlo (p. ej. VS Code en Flatpak). Solo se admite en este archivo personal.', 'booleano', 'déjalo en true salvo que Codex no pueda ejecutar comandos en este equipo.', '    '));
     lines.push(...option('extraArgs', DEFAULT_CONFIG.executor.extraArgs, 'Argumentos adicionales enviados al comando del ejecutor.', 'lista de textos', 'añade solo opciones que admita el ejecutor.', '    '));
     lines.push('  // },');
   }

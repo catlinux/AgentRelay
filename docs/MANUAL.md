@@ -97,6 +97,15 @@ Los ejecutores pueden consultar páginas y APIs (por ejemplo, extraer datos de W
 - Wowhead: `https://nether.wowhead.com/tooltip/item/<id>` devuelve JSON (también `spell`, `npc`, `quest`…). Las páginas normales responden a peticiones simples, pero un navegador automatizado (Playwright) recibe un 403: no hace falta navegador.
 - Comprobado con Luna y con OpenCode/DeepSeek en Windows. En Linux no está comprobado todavía.
 
+### Codex sin aislamiento (VS Code en Flatpak)
+Dentro del Flatpak de VS Code, Codex no puede crear su sandbox y falla con `bwrap: No permissions to create a new namespace`. Si necesitas Codex en ese equipo, añade en `~/.agentrelay/config.json`:
+
+```json
+"executor": { "sandbox": false }
+```
+
+Si el archivo ya tiene el bloque `executor`, pon la clave dentro. Con `false`, Codex puede leer y modificar todo lo que alcance tu usuario (no solo el repositorio) y `executor.network` no le corta la red. Solo se admite en el archivo personal: en `agentrelay.config.json` se ignora con un aviso, para que un repositorio no pueda quitar el aislamiento. `agentrelay doctor` avisa mientras esté desactivado. Para recuperarlo, quita la línea. La alternativa que lo conserva es instalar VS Code sin Flatpak.
+
 ### IA gratuitas y su cuota
 - **Luna** (Codex con tu cuenta de ChatGPT). `agentrelay cuota` pregunta al servidor local de Codex (`account/rateLimits/read`), sin gastar peticiones, y muestra el porcentaje que queda de cada ventana y cuándo se renueva. En el plan gratuito es una ventana de 30 días. Con `agentrelay cuenta` puedes tener varias cuentas de ChatGPT, cada una con su carpeta (`~/.agentrelay/cuentas/luna/…`, vía `CODEX_HOME`) y su propio registro de cuota.
 - **Antigravity** (`agy`, con tu cuenta de Google). Tiene dos cupos semanales: Gemini y el grupo Claude/GPT. `agy` no permite consultar la cuota fuera de su ventana, así que `agentrelay cuota` muestra lo que dejó registrado el último error; el porcentaje exacto se ve con `/usage` dentro de `agy`. Se instala con `curl -fsSL https://antigravity.google/cli/install.sh | bash` y se conecta con `agentrelay login antigravity`. Trabaja sin pedir permisos (`--dangerously-skip-permissions`) y sin sandbox, como OpenCode con `--auto`: delega solo en repositorios donde eso sea aceptable.

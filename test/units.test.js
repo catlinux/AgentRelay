@@ -81,6 +81,10 @@ test('codex: argumentos de línea de comandos', () => {
   // La red se permite por defecto y solo se omite con network: false.
   assert.equal(args.includes('sandbox_workspace_write.network_access=true'), true);
   assert.equal(codexBuildArgs({ network: false }, 'i', 's.json', 'linux').includes('-c'), false);
+  // sandbox: false quita el aislamiento y el ajuste de red, que solo actúa dentro de él.
+  const unsandboxed = codexBuildArgs({ sandbox: false }, 'i', 's.json', 'linux');
+  assert.deepEqual(unsandboxed.slice(3, 5), ['-s', 'danger-full-access']);
+  assert.equal(unsandboxed.includes('-c'), false);
   // En Windows se fuerza el sandbox no elevado, salvo que el usuario ya fije windows.sandbox; en Linux no se toca.
   assert.deepEqual(codexBuildArgs({}, 'i', 's.json', 'win32').slice(-3), ['-c', 'windows.sandbox=unelevated', 'i']);
   assert.equal(codexBuildArgs({}, 'i', 's.json', 'linux').includes('windows.sandbox=unelevated'), false);

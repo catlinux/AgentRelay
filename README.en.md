@@ -84,6 +84,7 @@ To switch AI: `agentrelay use`. To see where you are: `agentrelay status`. If so
 ## Security
 
 - The executor works with **automatic approval** inside the repository: it can edit files and run commands. Use it on repositories you control.
+- Codex runs sandboxed unless you turn it off in your personal configuration (`executor.sandbox`, see [the manual](docs/MANUAL.md), in Spanish).
 - AgentRelay does not commit, stash, checkout or push, and does not touch the git index.
 - It refuses to delegate with uncommitted changes, and detects whether the executor creates commits or touches protected files.
 - Credentials are not stored in AgentRelay: each executor manages its own.

@@ -29,6 +29,8 @@ export const DEFAULT_CONFIG = Object.freeze({
     extraArgs: [],
     // Codex: permite la red dentro de su sandbox (por defecto la tiene cerrada).
     network: true,
+    // Codex: false lo ejecuta sin aislamiento. Solo se admite en el archivo personal.
+    sandbox: true,
     apiFallback: true,
   },
   validation: {
@@ -190,7 +192,7 @@ function readConfig(file) {
 }
 const KNOWN = {
   '': ['executor', 'validation', 'routing', 'policy', 'report', 'profiles'],
-  executor: ['type', 'command', 'provider', 'model', 'thinking', 'timeoutSeconds', 'extraArgs', 'network', 'apiFallback'],
+  executor: ['type', 'command', 'provider', 'model', 'thinking', 'timeoutSeconds', 'extraArgs', 'network', 'sandbox', 'apiFallback'],
   validation: ['commands', 'timeoutSeconds'],
   routing: ['mode', 'freeOrder', 'paidOrder', 'maxSwitches'],
   policy: ['review', 'maxRetries', 'autoFix', 'requireValidation', 'selfReview', 'skipPassMaxFiles'],
@@ -227,6 +229,13 @@ export function loadConfig({ cwd = process.cwd(), configPath, overrides, home } 
   for (const file of projectFiles) if (configPath || existsSync(file)) { layers.push({ data: readConfig(file), origin: file }); sources.push(file); }
   if (overrides) layers.push({ data: overrides, origin: 'línea de comandos' });
   for (const layer of layers.slice(1)) migrateLayer(layer, warnings);
+  // Quitar el aislamiento es decisión de cada equipo: un archivo de un repositorio no puede hacerlo.
+  for (const layer of layers.slice(1)) {
+    if (layer.origin === userFile || layer.data?.executor?.sandbox === undefined) continue;
+    const { sandbox, ...executor } = layer.data.executor;
+    layer.data = { ...layer.data, executor };
+    warnings.push(`executor.sandbox solo se admite en ${userFile}: se ignora en ${layer.origin}.`);
+  }
   let mergedUser = {};
   for (const layer of layers.slice(1)) mergedUser = merge(mergedUser, layer.data);
   const type = mergedUser.executor?.type ?? DEFAULT_CONFIG.executor.type;
@@ -272,6 +281,7 @@ export function loadConfig({ cwd = process.cwd(), configPath, overrides, home } 
   for (const key of ['executor.timeoutSeconds', 'validation.timeoutSeconds']) { const n = config[key.split('.')[0]][key.split('.')[1]]; if (typeof n !== 'number' || !(n > 0)) invalid(key, 'debe ser un número positivo'); }
   if (!Array.isArray(config.executor.extraArgs) || !config.executor.extraArgs.every((v) => typeof v === 'string')) invalid('executor.extraArgs', 'debe ser una lista de textos');
   if (typeof config.executor.network !== 'boolean') invalid('executor.network', 'debe ser booleano');
+  if (typeof config.executor.sandbox !== 'boolean') invalid('executor.sandbox', 'debe ser booleano');
   if (typeof config.executor.apiFallback !== 'boolean') invalid('executor.apiFallback', 'debe ser booleano');
   if (!(typeof config.executor.command === 'string' || (Array.isArray(config.executor.command) && config.executor.command.every((v) => typeof v === 'string')))) invalid('executor.command', 'debe ser un texto o una lista de textos');
   if (!['off', 'auto'].includes(config.routing.mode)) invalid('routing.mode', 'debe ser off o auto');

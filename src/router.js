@@ -104,6 +104,7 @@ export function executorFor(entry, base) {
     thinking: base.thinking,
     timeoutSeconds: base.timeoutSeconds,
     network: base.network,
+    sandbox: base.sandbox,
   };
   if (entry.type === 'codex') {
     executor.apiFallback = false;

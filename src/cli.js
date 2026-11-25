@@ -415,6 +415,7 @@ async function cmdDoctor(values, rerun = false) {
     config = loaded.config;
     line(true, `Configuración: ${loaded.sources.length ? loaded.sources.join(', ') : 'valores por defecto'}`);
     for (const warning of loaded.warnings) warn(warning);
+    if (config.executor.sandbox === false) warn('Codex se ejecuta sin aislamiento (executor.sandbox = false): puede leer y modificar todo lo que alcance tu usuario, y executor.network no le corta la red.');
   } catch (error) {
     line(false, error.message);
   }

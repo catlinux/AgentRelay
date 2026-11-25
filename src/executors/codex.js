@@ -150,14 +150,15 @@ export function commandParts(command) {
  * ChatGPT del usuario.
  */
 export function buildArgs(executor, instruction, schemaFile, platform = process.platform) {
-  const args = ['exec', '--json', '--ephemeral', '-s', 'workspace-write', '--output-schema', schemaFile];
+  const sandboxed = executor.sandbox !== false;
+  const args = ['exec', '--json', '--ephemeral', '-s', sandboxed ? 'workspace-write' : 'danger-full-access', '--output-schema', schemaFile];
   if (executor.model) args.push('-m', executor.model);
   // Sin comillas: proc.js rechaza comillas dobles en los argumentos de cmd.exe
   // (Windows) por seguridad. Codex parsea el valor como TOML y, si falla, usa la
   // cadena tal cual, así que `model_reasoning_effort=high` equivale a "high".
   if (executor.thinking && executor.thinking !== 'none') args.push('-c', `model_reasoning_effort=${executor.thinking}`);
   // El sandbox de Codex corta la red por defecto; sin esto el ejecutor no puede consultar páginas ni APIs.
-  if (executor.network !== false) args.push('-c', 'sandbox_workspace_write.network_access=true');
+  if (sandboxed && executor.network !== false) args.push('-c', 'sandbox_workspace_write.network_access=true');
   // El sandbox elevado de Windows falla en algunos equipos («apply deny-read ACLs») y Codex no puede crear ningún
   // proceso; el no elevado funciona en todos. Solo se omite si el usuario ya fija windows.sandbox en extraArgs.
   const extra = executor.extraArgs || [];
