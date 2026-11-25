@@ -34,6 +34,14 @@ Mejoras acordadas:
 - Descartado tras la auditoría (no aporta a un relevo y gasta cuota o abre riesgos): buscador de skills, MCP builder y navegador para el ejecutor, y cargar reglas de diseño en cada tarea (se cubre con `references`).
 - [ ] Alternativa con nvm en el instalador de Linux para distribuciones sin `apt` (decidir con el usuario).
 
+Detectado al instalar en Arch con VS Code en Flatpak (2026-11-25), pendiente de decidir:
+
+- [ ] `executors add opencode` instala `opencode-ai@1`, pero las varias cuentas de OpenCode necesitan OpenCode 2.x (`@opencode/cli`): actualizar el catálogo.
+- [ ] `executor.extraArgs` de Codex (`-c windows.sandbox=unelevated`) se conserva al cambiar `executor.type` a `opencode`, donde `-c` significa `--continue`: descartar los argumentos ajenos al ejecutor o avisar.
+- [ ] Codex no funciona dentro de Flatpak (`bwrap: No permissions to create a new namespace`): que `doctor` lo detecte y documentarlo.
+- [ ] `agentrelay orden` muestra como `disponible` ejecutores sin instalar o sin cuenta.
+- [ ] `installer/debian/install.sh` rechaza un clon cuyo `origin` use un alias SSH.
+
 ## Más adelante
 
 - Instalador para macOS (`.pkg`) y probar el flujo completo en macOS.
