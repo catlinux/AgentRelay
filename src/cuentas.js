@@ -11,6 +11,7 @@ import { agentrelayHome } from './config.js';
 
 export const SERVICIOS = ['luna'];
 export const PRINCIPAL = 'principal';
+export const MAX_CUENTAS = { luna: 3 };
 const NOMBRE_VALIDO = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
 const archivo = (home = agentrelayHome()) => path.join(home, 'cuentas.json');
@@ -70,6 +71,10 @@ export function activarCuenta(servicio, nombre, home = agentrelayHome()) {
 /** Crea la carpeta de una cuenta extra (no inicia sesión). */
 export function crearCuenta(servicio, nombre, home = agentrelayHome()) {
   if (comprobarNombre(nombre) === PRINCIPAL) throw new Error('La cuenta principal ya existe.');
+  const max = MAX_CUENTAS[servicio];
+  if (max !== undefined && listarCuentas(servicio, home).length >= max) {
+    throw new Error(`Ya hay ${max} cuentas de OpenAI: quita una con agentrelay cuenta quitar <número>.`);
+  }
   const dir = carpetaCuenta(servicio, nombre, home);
   mkdirSync(dir, { recursive: true });
   return dir;

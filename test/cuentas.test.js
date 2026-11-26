@@ -34,6 +34,17 @@ test('cuentas: una cuenta extra tiene carpeta, entorno y cuota propios, y se act
   assert.equal(cuentaActiva('luna', home), 'principal');
 });
 
+test('cuentas: no se permite una cuarta cuenta de OpenAI', (t) => {
+  const home = hogar(t);
+  crearCuenta('luna', 'cuenta-2', home);
+  crearCuenta('luna', 'cuenta-3', home);
+  assert.throws(
+    () => crearCuenta('luna', 'cuenta-4', home),
+    /Ya hay 3 cuentas de OpenAI: quita una con agentrelay cuenta quitar <número>\./,
+  );
+  assert.deepEqual(listarCuentas('luna', home), ['principal', 'cuenta-2', 'cuenta-3']);
+});
+
 test('cuentas: nombres no válidos, cuentas inexistentes y la principal se rechazan', (t) => {
   const home = hogar(t);
   assert.throws(() => crearCuenta('luna', '../fuera', home), /no válido/);

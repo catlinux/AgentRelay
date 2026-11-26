@@ -26,7 +26,7 @@ Hasta tres cuentas personales de ChatGPT, mostradas como «OpenAI 1/2/3», con e
 ### Paso 0 — Prueba real previa (usuario) · [ ]
 Con una segunda cuenta de ChatGPT: `agentrelay cuenta nueva`, `agentrelay cuota` y una tarea corta con esa cuenta activa. Terminado: `cuota` muestra correos y cuotas distintos y la tarea gasta de la cuenta 2. Si `CODEX_HOME` no aísla la sesión, parar y anotarlo aquí.
 
-### Paso 1 — Interfaz de identidades y estado de cuota · [ ]
+### Paso 1 — Interfaz de identidades y estado de cuota · [x] (2026-11-26, ejecuciones 20261126-190956-f238 y 20261126-194356-b8fc)
 - Ejecutor: AgentRelay, esfuerzo medio, en dos tareas (1a quota-state, 1b identidades); revisión de la sesión.
 - Archivos: `src/identidades.js` (nuevo), `src/cuentas.js`, `src/quota-state.js`, `src/executors/common.js`, tests nuevos en `test/`.
 - Contenido:
