@@ -1,16 +1,17 @@
-// `agentrelay cuenta`: cuentas gratuitas de Luna (ChatGPT), numeradas.
+// `agentrelay cuenta`: cuentas gratuitas de ChatGPT (OpenAI 1/2/3), numeradas.
 //
-//   agentrelay cuenta             lista numerada con el correo y lo que queda; en un terminal pregunta cuál usar
-//   agentrelay cuenta 2           usa la cuenta 2 (si no tiene sesión, abre el inicio de sesión)
-//   agentrelay cuenta nueva       inicia sesión con otra cuenta de ChatGPT y la deja en uso
+//   agentrelay cuenta             lista numerada con el correo y lo que queda; en un terminal pregunta en cuál iniciar sesión
+//   agentrelay cuenta 2           inicia sesión en la cuenta 2 si hace falta
+//   agentrelay cuenta nueva       añade otra cuenta de ChatGPT (máximo tres)
 //   agentrelay cuenta quitar 2    borra esa cuenta y su sesión (la principal no se puede quitar)
 //
-// Las sesiones de OpenCode y Antigravity no se tocan: viven en su propia configuración.
+// Las tareas usan siempre la primera cuenta disponible (1 → 2 → 3). Las sesiones de OpenCode y
+// Antigravity no se tocan: viven en su propia configuración.
 
 import readline from 'node:readline/promises';
 import { EXECUTOR_DEFAULTS, loadConfig } from './config.js';
 import {
-  activarCuenta, borrarCuenta, correoLuna, crearCuenta, cuentaActiva, entornoCuenta, listarCuentas, nombreLibre, PRINCIPAL,
+  activarCuenta, borrarCuenta, correoLuna, crearCuenta, entornoCuenta, listarCuentas, nombreLibre, PRINCIPAL,
   quotaIdCuenta,
 } from './cuentas.js';
 import { formatReset } from './cuota.js';
@@ -31,16 +32,14 @@ function resumen(windows, now) {
   return pct === 0 ? `agotada${reset}` : `queda ${pct} %${reset}`;
 }
 
-/** Lista numerada de las cuentas: [{ n, cuenta, activa, correo, ok, estado }]. */
+/** Lista numerada de las cuentas: [{ n, cuenta, correo, ok, estado }]. */
 export async function listarTodas(config, { now = new Date(), leer = readRateLimits } = {}) {
-  const activa = cuentaActiva('luna');
   const filas = [];
   for (const cuenta of listarCuentas('luna')) {
     const res = await leer(executorDe(config), { env: entornoCuenta('luna', cuenta) });
     filas.push({
       n: filas.length + 1,
       cuenta,
-      activa: cuenta === activa,
       correo: res.email || correoLuna(cuenta),
       ok: res.ok,
       estado: res.ok ? resumen(res.windows, now) || 'con sesión' : 'sin sesión',
@@ -50,16 +49,18 @@ export async function listarTodas(config, { now = new Date(), leer = readRateLim
 }
 
 function pintar(filas, out) {
-  out('Cuentas de ChatGPT para Luna (● = la que se usa)');
+  out('Cuentas de ChatGPT (OpenAI)');
   out('');
   for (const fila of filas) {
     const correo = (fila.correo || (fila.cuenta === PRINCIPAL ? 'cuenta principal' : fila.cuenta)).padEnd(30);
-    out(`  ${fila.activa ? '●' : ' '} ${String(fila.n).padStart(2)}  ${correo} ${fila.estado}`);
+    out(`  OpenAI ${fila.n}  ${correo}  ${fila.estado}`);
   }
   out('');
-  out('Usar otra:    agentrelay cuenta <número>');
-  out('Añadir otra:  agentrelay cuenta nueva');
-  out('Quitar:       agentrelay cuenta quitar <número>');
+  out('Las tareas usan la primera cuenta disponible (1 → 2 → 3).');
+  out('');
+  out('Iniciar sesión:  agentrelay cuenta <número>');
+  out('Añadir otra:     agentrelay cuenta nueva');
+  out('Quitar:          agentrelay cuenta quitar <número>');
 }
 
 async function iniciarSesion(cuenta, config, values, out) {
@@ -75,12 +76,12 @@ async function usar(fila, config, values, out) {
   if (!fila.ok || marcada) {
     await iniciarSesion(fila.cuenta, config, values, out);
     const nueva = (await listarTodas(config)).find((f) => f.cuenta === fila.cuenta);
-    if (!nueva?.ok) throw new Error('No se completó el inicio de sesión; la cuenta en uso no ha cambiado.');
+    if (!nueva?.ok) throw new Error('No se completó el inicio de sesión.');
     clearCredentialInvalid(id);
     fila = nueva;
   }
   activarCuenta('luna', fila.cuenta);
-  out(`✔ Luna usa ahora ${fila.correo || fila.cuenta} (${fila.estado}).`);
+  out(`✔ OpenAI ${fila.n}: ${fila.correo || fila.cuenta} (${fila.estado}). Las tareas usan la primera cuenta disponible (1 → 2 → 3).`);
 }
 
 async function preguntar(texto) {
@@ -108,7 +109,7 @@ export async function cmdCuenta(positionals, values, { out = (line) => process.s
           // Un nombre borrado puede reutilizarse: la marca de credencial del anterior no debe aplicarse.
           clearCredentialInvalid(quotaIdCuenta('luna', cuenta));
           activarCuenta('luna', cuenta);
-          out(`✔ Añadida y en uso: ${fila.correo || cuenta} (${fila.estado}). Para volver a otra: agentrelay cuenta`);
+          out(`✔ Añadida OpenAI ${fila.n}: ${fila.correo || cuenta} (${fila.estado}). Las tareas usan la primera cuenta disponible (1 → 2 → 3).`);
         }
       }
       return 0;
@@ -126,7 +127,7 @@ export async function cmdCuenta(positionals, values, { out = (line) => process.s
       if (fila.cuenta === PRINCIPAL) throw new Error('La cuenta principal no se quita desde AgentRelay (es la sesión normal de Codex).');
       borrarCuenta('luna', fila.cuenta);
       clearCredentialInvalid(quotaIdCuenta('luna', fila.cuenta));
-      out(`✔ Quitada ${fila.correo || fila.cuenta} y su sesión guardada.`);
+      out(`✔ Quitada OpenAI ${fila.n} (${fila.correo || fila.cuenta}) y su sesión guardada.`);
       return 0;
     }
     if (primero) {
@@ -135,7 +136,7 @@ export async function cmdCuenta(positionals, values, { out = (line) => process.s
     }
 
     pintar(filas, out);
-    const respuesta = await preguntar('\n¿Qué cuenta quieres usar? (número, Enter para salir) ');
+    const respuesta = await preguntar('\n¿Con qué cuenta quieres iniciar sesión o comprobarla? (número, Enter para salir) ');
     if (respuesta) await usar(buscar(respuesta), config, values, out);
     return 0;
   } catch (error) {

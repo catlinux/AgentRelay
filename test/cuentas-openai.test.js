@@ -323,6 +323,57 @@ test('orquestador: una sesión caducada marca la cuenta y la tarea sigue con la 
   }
 });
 
+test('cuenta: la lista y el mensaje de "cuenta <número>" usan "OpenAI n" y no hablan de una cuenta en uso', async () => {
+  const ctx = contexto();
+  try {
+    writeFileSync(path.join(ctx.root, 'agentrelay.config.json'), JSON.stringify({ executor: ctx.executor }));
+    const correos = { 1: 'uno@example.com', 2: 'dos@example.com', 3: 'tres@example.com' };
+    for (const [n, email] of Object.entries(correos)) {
+      writeFileSync(path.join(ctx.dir[n], 'fake-rate-limits.json'), JSON.stringify({
+        email,
+        rateLimits: { primary: { usedPercent: 10, windowDurationMins: 300 } },
+      }));
+    }
+    const salida = [];
+    const errores = [];
+    const out = (line) => salida.push(line);
+    const err = (line) => errores.push(line);
+
+    const code = await cmdCuenta([], { cwd: ctx.root }, { out, err });
+    assert.equal(code, 0, errores.join('\n'));
+    const texto = salida.join('\n');
+    assert.match(texto, /Cuentas de ChatGPT \(OpenAI\)/);
+    for (const [n, email] of Object.entries(correos)) assert.match(texto, new RegExp(`OpenAI ${n}  ${email}`));
+    assert.match(texto, /Las tareas usan la primera cuenta disponible \(1 → 2 → 3\)\./);
+    assert.match(texto, /Iniciar sesión:  agentrelay cuenta <número>/);
+    assert.match(texto, /Añadir otra:     agentrelay cuenta nueva/);
+    assert.match(texto, /Quitar:          agentrelay cuenta quitar <número>/);
+    assert.doesNotMatch(texto, /●|en uso/);
+    assert.deepEqual(ctx.calls(), []);
+
+    salida.length = 0;
+    const code2 = await cmdCuenta(['2'], { cwd: ctx.root }, { out, err });
+    assert.equal(code2, 0, errores.join('\n'));
+    assert.deepEqual(salida, [
+      `✔ OpenAI 2: ${correos[2]} (queda 90 %). Las tareas usan la primera cuenta disponible (1 → 2 → 3).`,
+    ]);
+    assert.deepEqual(ctx.calls(), []);
+  } finally { ctx.cleanup(); }
+});
+
+test('cuenta nueva: con tres cuentas avisa del máximo y no abre ningún inicio de sesión', async () => {
+  const ctx = contexto();
+  try {
+    writeFileSync(path.join(ctx.root, 'agentrelay.config.json'), JSON.stringify({ executor: ctx.executor }));
+    const salida = [];
+    const errores = [];
+    const code = await cmdCuenta(['nueva'], { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
+    assert.equal(code, 1);
+    assert.match(errores.join('\n'), /Ya hay 3 cuentas de OpenAI/);
+    assert.deepEqual(ctx.calls(), []);
+  } finally { ctx.cleanup(); }
+});
+
 test('orquestador: agotadas la 1 y la 2, la tarea sigue con la 3 sin gastar reintentos', async () => {
   const ctx = contexto();
   const repo = makeRepo();

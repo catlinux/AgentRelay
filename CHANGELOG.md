@@ -40,6 +40,8 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ### Cambiado
 
+- `agentrelay cuenta`, `orden` y `cuota` identifican las cuentas de ChatGPT como «OpenAI 1/2/3»: `orden` muestra el estado guardado de cada una bajo la entrada de ChatGPT, `cuota` y `orden` señalan las sesiones caducadas y `cuenta` ya no habla de una cuenta «en uso», porque las tareas usan la primera disponible.
+
 - **Registro de cuota con el origen de la fecha de recuperación** (base de las varias cuentas de OpenAI). Cada registro de `~/.agentrelay/quota.json` indica de dónde sale su fecha: `servidor` (la da Codex), `error` (viene en el texto del error), `estimacion` (sin fecha conocida, se vuelve a comprobar más tarde) o `credencial` (sesión o clave inutilizable, que no caduca sola). Los registros antiguos se siguen leyendo igual. Se admiten renovaciones de hasta 35 días (antes 14), el archivo se escribe de forma atómica y hay una interfaz común de cuentas por proveedor (`src/identidades.js`). Como máximo tres cuentas de ChatGPT: `agentrelay cuenta nueva` rechaza la cuarta.
 
 - **`routing.freeOrder` pasa a `["antigravity:auto", "antigravity:claude-sonnet-4-6"]`** (antes Cat Jam y LongCat de OpenCode Go, que rendían mal). Orden por defecto del enrutado: Luna → Antigravity con Gemini → Antigravity con Claude Sonnet 4.6 → DeepSeek V4.1 Flash de pago.
