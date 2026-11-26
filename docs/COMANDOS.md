@@ -15,8 +15,8 @@ Referencia completa de los comandos de `agentrelay`, con ejemplos. Para entender
 | Conectar la cuenta de ChatGPT (Luna) | `agentrelay login` |
 | Conectar la cuenta de Google (Antigravity) | `agentrelay login antigravity` |
 | Saber cuánto me queda de cada IA gratuita | `agentrelay cuota` |
-| Ver mis cuentas de ChatGPT y cambiar de una a otra | `agentrelay cuenta` |
-| Añadir otra cuenta de ChatGPT | `agentrelay cuenta nueva` |
+| Ver mis cuentas de ChatGPT o volver a iniciar sesión | `agentrelay cuenta` · `agentrelay cuenta <número>` |
+| Añadir otra cuenta de ChatGPT (máximo tres) | `agentrelay cuenta nueva` |
 | Que AgentRelay elija solo la IA (gratis primero) | `agentrelay set routing auto` |
 | Ver en qué orden se prueban las IA | `agentrelay orden` |
 | Usar siempre una IA concreta | `agentrelay use antigravity` · `agentrelay use codex` |
@@ -45,7 +45,7 @@ Con el enrutado activo (`routing auto`) cada tarea empieza por la primera IA dis
 2. **Antigravity con Gemini** y 3. **Antigravity con Claude Sonnet 4.6**, con tu cuenta de Google (gratis; cada uno con su propio cupo semanal).
 4. **La IA de pago** (por defecto DeepSeek V4.1 Flash de OpenCode Go). Si también falla, la tarea se detiene y se te pregunta qué hacer.
 
-`agentrelay cuota` dice cuánto queda de Luna (porcentaje y hora de renovación, sin gastar peticiones) y si Antigravity está agotada; el porcentaje exacto de Antigravity solo se ve con `/usage` dentro de `agy`. Si Luna se agota, puedes cambiar a otra cuenta de ChatGPT con `agentrelay cuenta` (lista numerada: escribes el número); cada cuenta lleva su propia cuota. Las sesiones de OpenCode y Antigravity nunca se tocan. Revisa las condiciones de OpenAI antes de usar varias cuentas.
+`agentrelay cuota` dice cuánto queda de Luna (porcentaje y hora de renovación, sin gastar peticiones) y si Antigravity está agotada; el porcentaje exacto de Antigravity solo se ve con `/usage` dentro de `agy`. Puedes añadir hasta tres cuentas de ChatGPT (OpenAI 1/2/3): se usa siempre la primera con cuota y solo con todas agotadas se pasa a la siguiente IA. Las sesiones de OpenCode y Antigravity nunca se tocan. Estados y condiciones de OpenAI (léelas antes): [manual](MANUAL.md#varias-cuentas-de-chatgpt-openai-123).
 
 ## Guías del proyecto en las tareas
 
@@ -63,8 +63,9 @@ El ejecutor las lee y las sigue sin que el orquestador copie su contenido; no pu
 |---|---|
 | «Antigravity CLI no está instalado» | Linux y macOS: `curl -fsSL https://antigravity.google/cli/install.sh \| bash`; Windows (PowerShell): `irm https://antigravity.google/cli/install.ps1 \| iex`. Después abre una terminal nueva |
 | Antigravity pregunta si confías en una carpeta | `agentrelay login antigravity` lo abre en una carpeta vacía de AgentRelay: responde «Yes» ahí, nunca en tu carpeta personal |
-| Luna: «agotada · se renueva …» | Espera a esa hora, usa otra cuenta (`agentrelay cuenta`) o deja que el enrutado pase a Antigravity |
+| Luna: «agotada · se renueva …» | Espera a esa hora, añade otra cuenta (`agentrelay cuenta nueva`) o deja que el enrutado pase a Antigravity |
 | «sin sesión de ChatGPT» | `agentrelay login` |
+| «OpenAI n: Sesión caducada» | `agentrelay cuenta <n>` |
 | «No existen estos archivos de "references"» | La ruta de una guía está mal escrita en la tarea |
 | Gemini CLI: «This client is no longer supported…» | Google cerró Gemini CLI para cuentas personales (junio de 2026); AgentRelay ya no lo usa |
 
@@ -305,7 +306,7 @@ Ejemplos:
 
 ### `agentrelay cuenta`
 
-Muestra, añade y cambia las cuentas de ChatGPT que usa Luna. En el chat de Claude Code: `/ar:cuenta`.
+Muestra, añade y quita las cuentas de ChatGPT (OpenAI 1/2/3) que usa Luna. En el chat de Claude Code: `/ar:cuenta`.
 
 ```
 agentrelay cuenta
@@ -314,7 +315,7 @@ agentrelay cuenta nueva
 agentrelay cuenta quitar <número>
 ```
 
-Lista numerada de tus cuentas de ChatGPT para Luna, con su correo, lo que queda de cuota y cuál está en uso; en un terminal pregunta qué número usar. Elegir una cuenta sin sesión abre el inicio de sesión. Cada cuenta extra guarda su sesión en una carpeta propia de AgentRelay y tiene su propio registro de cuota. Las sesiones de OpenCode y Antigravity no se tocan. Revisa las condiciones de cada servicio antes de usar varias cuentas.
+Lista numerada de tus cuentas de ChatGPT para Luna (máximo tres: OpenAI 1/2/3), con su correo y lo que queda de cuota; en un terminal pregunta en qué número iniciar sesión. Las tareas usan siempre la primera cuenta disponible (1 → 2 → 3). cuenta <número> inicia sesión en esa cuenta si hace falta y cuenta nueva añade otra. Cada cuenta extra guarda su sesión en una carpeta propia de AgentRelay y tiene su propio registro de cuota. Las sesiones de OpenCode y Antigravity no se tocan. Revisa las condiciones de cada servicio antes de usar varias cuentas.
 
 | Opción | Qué hace |
 |---|---|
@@ -324,9 +325,9 @@ Lista numerada de tus cuentas de ChatGPT para Luna, con su correo, lo que queda 
 
 Ejemplos:
 
-- `agentrelay cuenta`: Muestra las cuentas numeradas y pregunta cuál usar.
-- `agentrelay cuenta 2`: Usa la cuenta número 2.
-- `agentrelay cuenta nueva`: Entra con otra cuenta de ChatGPT y la deja en uso.
+- `agentrelay cuenta`: Muestra las cuentas numeradas y pregunta en cuál iniciar sesión.
+- `agentrelay cuenta 2`: Inicia sesión en la cuenta número 2 si hace falta.
+- `agentrelay cuenta nueva`: Añade otra cuenta de ChatGPT (máximo tres).
 
 ### `agentrelay cuota`
 
@@ -336,7 +337,7 @@ Muestra cuánto queda de cada IA gratuita y cuándo se renueva. En el chat de Cl
 agentrelay cuota [--json]
 ```
 
-Consulta en directo, sin gastar peticiones, la cuota de Luna (cuenta de ChatGPT: sus ventanas de uso, por ejemplo 30 días en el plan gratuito) con el porcentaje que queda y la hora de renovación. De Antigravity muestra si está agotada según el último error (el porcentaje exacto solo se ve con /usage dentro de agy).
+Consulta en directo, sin gastar peticiones, la cuota de Luna (cada cuenta de ChatGPT como OpenAI 1/2/3: sus ventanas de uso, por ejemplo 30 días en el plan gratuito) con el porcentaje que queda y la hora de renovación, y señala las sesiones caducadas. De Antigravity muestra si está agotada según el último error (el porcentaje exacto solo se ve con /usage dentro de agy).
 
 | Opción | Qué hace |
 |---|---|
@@ -346,7 +347,7 @@ Consulta en directo, sin gastar peticiones, la cuota de Luna (cuenta de ChatGPT:
 
 Ejemplos:
 
-- `agentrelay cuota`: Muestra lo que queda de Luna y el estado de Antigravity.
+- `agentrelay cuota`: Muestra lo que queda de OpenAI 1/2/3 y el estado de Antigravity.
 
 ### `agentrelay orden`
 
@@ -359,7 +360,7 @@ agentrelay orden pago <nombre> [<nombre> …]
 agentrelay orden reset
 ```
 
-Con el enrutado automático cada tarea prueba primero Luna con la cuenta de ChatGPT (si hay cuota), después los gratuitos de OpenCode Go y por último las IA de pago. Sin argumentos muestra ese orden con el estado de cada una. gratis fija los gratuitos de OpenCode Go (nombres como cat-jam o longcat-2.5-preview). pago acepta nombres claros: luna-go, luna-api, deepseek-flash-go, deepseek-pro-go, deepseek-flash-api y deepseek-pro-api; la lista de pago queda exactamente con los nombres indicados, en ese orden (por defecto solo DeepSeek Flash de Go). Cada gratuita se prueba dos veces seguidas antes de saltar; la de pago hasta tres veces ante fallos pasajeros (con pausas) y, si sigue fallando, la tarea se detiene y se pregunta qué IA usar. Solo cambia tu configuración de usuario.
+Sin argumentos muestra cada IA con su estado y gasto registrado, con el estado guardado de cada cuenta de ChatGPT (OpenAI 1/2/3) bajo la entrada de ChatGPT; en un terminal interactivo permite elegir la IA de pago con un menú numerado. gratis fija los gratuitos de OpenCode Go y pago acepta nombres del catálogo; ambos cambios solo afectan a tu configuración de usuario. Las tareas usan siempre la primera cuenta de ChatGPT disponible (1 → 2 → 3).
 
 | Opción | Qué hace |
 |---|---|

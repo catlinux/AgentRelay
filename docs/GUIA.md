@@ -28,7 +28,7 @@ Se cambia con `agentrelay use` (interactivo) o, por ejemplo, `agentrelay use ant
    - Instala Antigravity con su instalador: en Linux y macOS `curl -fsSL https://antigravity.google/cli/install.sh | bash`; en Windows, en PowerShell, `irm https://antigravity.google/cli/install.ps1 | iex`. Abre una terminal nueva y ejecuta `agentrelay login antigravity` (cuenta de Google): elige «Google OAuth» y sal con `/quit`.
 2. Activa el enrutado: `agentrelay set routing auto`. Cada tarea va a **Luna**; si se agota, a **Antigravity con Gemini**; si también, a **Antigravity con Claude Sonnet**; y si todo eso falla, a la IA de pago. Si la de pago también falla, se te pregunta.
 3. Para saber cuánto queda: `agentrelay cuota` (en el chat, `/ar:cuota`). De Luna da el porcentaje y la hora de renovación sin gastar peticiones. De Antigravity dice si está agotada; el porcentaje exacto solo se ve con `/usage` dentro de `agy`.
-4. ¿Se acabó la cuota de Luna? `agentrelay cuenta` muestra tus cuentas de ChatGPT numeradas, con su correo y lo que les queda, y te pregunta cuál usar. Para añadir otra: `agentrelay cuenta nueva`. OpenCode y Antigravity no se tocan. Revisa las condiciones de OpenAI antes de usar varias cuentas.
+4. ¿Se acabó la cuota de Luna? Puedes añadir hasta tres cuentas de ChatGPT con `agentrelay cuenta nueva`; se usa siempre la primera con cuota y `agentrelay cuenta` muestra lo que les queda. OpenCode y Antigravity no se tocan. Revisa las [condiciones de OpenAI](MANUAL.md#varias-cuentas-de-chatgpt-openai-123) antes de usar varias cuentas.
 
 ## Uso del día a día
 

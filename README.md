@@ -45,7 +45,7 @@ AgentRelay nunca hace commits ni push: los cambios quedan en tu carpeta para que
 | **Antigravity** (opcional) | Tu cuenta de Google: Gemini 3.8 Flash y Claude Sonnet 4.6 | Cuota semanal gratuita |
 | **OpenCode** (opcional) | DeepSeek V4.1 Flash o V4 Pro | De pago |
 
-Cambias de uno a otro con un solo comando: `agentrelay use` (interactivo) o `agentrelay use opencode`. `agentrelay cuota` dice cuánto queda de cada IA gratuita y `agentrelay cuenta` cambia de cuenta de ChatGPT. Con `agentrelay set routing auto`, AgentRelay pasa automáticamente de los gratuitos a los de pago cuando se agota la cuota; consulta [el manual](docs/MANUAL.md) para más detalles.
+Cambias de uno a otro con un solo comando: `agentrelay use` (interactivo) o `agentrelay use opencode`. `agentrelay cuota` dice cuánto queda de cada IA gratuita y `agentrelay cuenta` gestiona hasta [tres cuentas de ChatGPT](docs/MANUAL.md#varias-cuentas-de-chatgpt-openai-123), usando siempre la primera con cuota. Con `agentrelay set routing auto`, AgentRelay pasa automáticamente de los gratuitos a los de pago cuando se agota la cuota; consulta [el manual](docs/MANUAL.md) para más detalles.
 
 ## Requisitos
 

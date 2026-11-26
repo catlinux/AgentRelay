@@ -32,7 +32,7 @@ Con `routing.mode: "auto"`, `src/router.js` ordena primero Luna con cuota gratui
 Credenciales o un modelo no disponible también hacen pasar a la siguiente entrada, solo para esa ejecución.
 Cada tarea nueva vuelve a probar las entradas gratuitas desde el principio.
 El aviso de privacidad solo informa; no altera el orden.
-Se usa una cuenta por proveedor: se rota entre proveedores, nunca entre cuentas del mismo proveedor.
+Antes de cambiar de proveedor se agotan sus cuentas (`src/identidades.js`): en ChatGPT, hasta tres, siempre la primera disponible (1 → 2 → 3), sin consultar una agotada hasta su fecha de recuperación y con un único perfil de API, porque rotar claves de API es lo que las condiciones de OpenAI más se acercan a prohibir; en OpenCode, las credenciales de la integración en orden circular. `status` y `orden` leen solo el registro guardado; las fechas salen del servidor o del error y, si no las hay, se indica que la espera es estimada.
 
 ## Configuración, plataformas y versiones
 

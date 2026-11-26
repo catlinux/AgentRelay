@@ -16,9 +16,9 @@ Cada comando se llama igual en los dos sitios y admite los mismos argumentos. En
 | `start` | Prepara el proyecto y comprueba que todo funciona. |
 | `init` | Añade las instrucciones de AgentRelay al proyecto (y el repositorio git si falta). |
 | `use` | Cambia de IA (ejecutor, modelo, esfuerzo) o aplica un perfil. `use --list` lista todos los modelos. |
-| `orden` | Muestra o cambia el orden del enrutado con nombres claros: `orden pago deepseek-pro-go`, `orden gratis antigravity antigravity:claude-sonnet-4-6`, `orden reset`. |
-| `cuota` | Cuánto queda de Luna (porcentaje y hora de renovación) y si Antigravity está agotada. |
-| `cuenta` | Cuentas de ChatGPT de Luna, numeradas: `cuenta 2` cambia, `cuenta nueva` añade. |
+| `orden` | Muestra o cambia el orden del enrutado con nombres claros, con el estado de cada IA y de cada cuenta de ChatGPT: `orden pago deepseek-pro-go`, `orden gratis antigravity antigravity:claude-sonnet-4-6`, `orden reset`. |
+| `cuota` | Cuánto queda en cada cuenta de ChatGPT (porcentaje y hora de renovación, consultado en directo) y si Antigravity está agotada. |
+| `cuenta` | Cuentas de ChatGPT (OpenAI 1/2/3): `cuenta` las lista e inicia sesión, `cuenta nueva` añade otra, `cuenta 2` inicia sesión en la 2, `cuenta quitar 2` la borra. |
 | `status` | En qué punto está el proyecto y qué hacer ahora. |
 | `list` · `show [id]` | Tareas delegadas y el informe de una. |
 | `review <id> --decision …` | Acepta, corrige, escala o rechaza una tarea. |
@@ -76,19 +76,55 @@ AgentRelay comprueba antes de cada tarea que el modelo existe para el ejecutor e
 
 ### Luna: cuota gratuita y respaldo por API de pago
 
-Luna (Codex) gasta la cuota gratuita de tu cuenta de ChatGPT. Para no quedarte parado cuando se agota, puedes guardar una clave de API de OpenAI como **respaldo**:
+Luna (Codex) gasta la cuota gratuita de tus cuentas de ChatGPT. Para no quedarte parado cuando se agotan, puedes guardar una clave de API de OpenAI como **respaldo**:
 
 ```sh
 agentrelay login --api          # pega tu clave (no se muestra); o: printenv OPENAI_API_KEY | agentrelay login --api
 agentrelay login --api --remove # quita el respaldo
 ```
 
-La clave se guarda en un perfil propio de AgentRelay (`~/.agentrelay/codex-api/`): **tu sesión de ChatGPT no se toca**. Después funciona sola:
+La clave se guarda en un perfil propio de AgentRelay (`~/.agentrelay/codex-api/`): **tu sesión de ChatGPT no se toca**. Hay un único perfil de API: no se rotan claves. Después funciona sola:
 
-- Cada tarea prueba **primero la cuota gratuita**. Solo si se agota (el error de límite de uso de ChatGPT) repite ese intento con la API de pago y lo avisa en el informe.
-- Lee del error la hora de restablecimiento y guarda en `quota.json` cuándo se agotó y cuándo se restableció. Mientras no llegue esa hora usa la API; al llegar, **vuelve a la gratuita** sin que hagas nada. Si el error no da la hora, la vuelve a probar cada 10 minutos.
+- Cada tarea prueba **primero las cuentas gratuitas** de ChatGPT (ver [Varias cuentas de ChatGPT](#varias-cuentas-de-chatgpt-openai-123)). Solo si todas están agotadas repite ese intento con la API de pago y lo avisa en el informe.
+- Toma la hora de restablecimiento del servidor de Codex; si no responde, del texto del error; y si no hay ninguna, vuelve a probar las gratuitas a los 10 minutos. Guarda en `quota.json` cuándo se agotó y cuándo se restableció. Mientras no llegue esa hora usa la API; al llegar, **vuelve a la gratuita** sin que hagas nada.
 - `agentrelay doctor` muestra si el respaldo está configurado y, si la cuota está agotada, hasta cuándo. Sin respaldo no cambia nada: el aviso de cuota te propone alternativas.
-- Se desactiva con `agentrelay set executor.apiFallback false --local`. Con el enrutado automático no se usa este respaldo: Luna por API ya está en la lista. Solo se gasta dinero si tú has guardado la clave.
+- Se desactiva con `agentrelay set executor.apiFallback false --local`. Con el enrutado automático no se usa este respaldo: Luna por API ya está en la lista. Sin enrutado, solo actúa cuando todas las cuentas están agotadas. Solo se gasta dinero si tú has guardado la clave.
+
+### Varias cuentas de ChatGPT (OpenAI 1/2/3)
+
+Puedes tener hasta tres cuentas personales de ChatGPT, mostradas como OpenAI 1, OpenAI 2 y OpenAI 3 según su posición en la lista. **OpenAI 1 es la principal**: usa la sesión normal de Codex (`~/.codex`), compartida con la extensión de Codex de VS Code. Las otras guardan su sesión en carpetas propias (`~/.agentrelay/cuentas/luna/…`, vía `CODEX_HOME`), cada una con su registro de cuota.
+
+```sh
+agentrelay cuenta                # lista las cuentas con correo y cuota restante; en un terminal, pregunta en cuál iniciar sesión
+agentrelay cuenta nueva          # añade otra: abre el navegador; con --device, usa un código de dispositivo
+agentrelay cuenta 2              # inicia sesión en la 2 si le hace falta
+agentrelay cuenta quitar 2       # la borra con su sesión; la principal no se puede quitar
+```
+
+La cuarta se rechaza. En el chat es `/ar:cuenta`.
+
+**Selección:** ya no hay una cuenta «en uso» que elijas para las tareas. Antes de cada intento se usa siempre la primera disponible (1 → 2 → 3). Si la cuota se agota en plena tarea, la cuenta se marca y el intento se repite con la siguiente, sin gastar reintentos; el cambio se ve en `watch` y en el informe.
+
+Una cuenta agotada no recibe tareas ni consultas del orquestador hasta su fecha de recuperación. Al llegar, se confirma gratis con el servidor de Codex antes de darle una tarea y, si sigue agotada, se guarda la nueva fecha. El comando manual `agentrelay cuota` sí consulta en directo todas las cuentas. La fecha de recuperación sale del servidor de Codex; si no responde, del texto del error; y si no hay ninguna, es una espera estimada (10, 30 y 60 minutos) que se muestra como sin fecha conocida. Se admiten renovaciones de hasta 35 días.
+
+Solo con todas las cuentas agotadas se sigue con el resto del enrutado (Antigravity, pago) si `routing.mode` es `auto`; sin enrutado, actúa entonces el respaldo por API de pago (`agentrelay login --api`).
+
+**Estados:** `agentrelay status` (también en `ESTADO.md`; solo el registro guardado, sin consultas en directo) y `agentrelay orden` (una línea por cuenta bajo la entrada de ChatGPT) los muestran así, con fecha `dd-mm-aaaa hh:mm` en hora local:
+
+```
+OpenAI 1: Disponible
+OpenAI 1: No disponible hasta 03-12-2026 09:30
+OpenAI 2: No disponible; se vuelve a comprobar a las 14:20 (sin fecha de recuperación conocida)
+OpenAI 2: Sesión caducada → agentrelay cuenta 2
+```
+
+`status` solo muestra el bloque si Codex está configurado (ejecutor `codex`, enrutado `auto` o dos o más cuentas).
+
+**Sesión caducada o revocada:** con dos o más cuentas se marca (no caduca sola), se avisa en `watch` y en el informe y se pasa a otra. Con una sola cuenta se avisa y todo sigue como antes. Volver a iniciar sesión (`agentrelay cuenta <n>` o `agentrelay login`) borra la marca.
+
+Con una sola cuenta todo funciona como antes. La rotación con cuentas reales todavía no se ha probado.
+
+**Condiciones de OpenAI** (leídas el 2026-11-26; es información, no consejo legal): prohíben compartir credenciales y «circumventing any rate limits or restrictions» (Terms of Use de la UE, 16-01-2026); en la API, «configure the Services to avoid Usage Limits» (Services Agreement 3.3(i)). Permiten usar Codex CLI con la sesión de ChatGPT y Codex con clave de API propia. No regulan cuántas cuentas puede tener una persona ni cambiar entre cuentas propias al agotarse una. El riesgo: según cómo interprete OpenAI «restrictions», la suspensión de una o de todas las cuentas. La decisión es tuya.
 
 ### Acceso a internet del ejecutor
 Los ejecutores pueden consultar páginas y APIs (por ejemplo, extraer datos de Wowhead). Codex corre en un sandbox que por defecto tiene la red cerrada: AgentRelay la abre con `sandbox_workspace_write.network_access=true`. OpenCode no tiene sandbox y no necesita nada. Se desactiva con `agentrelay set executor.network false`.
@@ -107,20 +143,20 @@ Dentro del Flatpak de VS Code, Codex no puede crear su sandbox y falla con `bwra
 Si el archivo ya tiene el bloque `executor`, pon la clave dentro. Con `false`, Codex puede leer y modificar todo lo que alcance tu usuario (no solo el repositorio) y `executor.network` no le corta la red. Solo se admite en el archivo personal: en `agentrelay.config.json` se ignora con un aviso, para que un repositorio no pueda quitar el aislamiento. `agentrelay doctor` avisa mientras esté desactivado. Para recuperarlo, quita la línea. La alternativa que lo conserva es instalar VS Code sin Flatpak.
 
 ### IA gratuitas y su cuota
-- **Luna** (Codex con tu cuenta de ChatGPT). `agentrelay cuota` pregunta al servidor local de Codex (`account/rateLimits/read`), sin gastar peticiones, y muestra el porcentaje que queda de cada ventana y cuándo se renueva. En el plan gratuito es una ventana de 30 días. Con `agentrelay cuenta` puedes tener varias cuentas de ChatGPT, cada una con su carpeta (`~/.agentrelay/cuentas/luna/…`, vía `CODEX_HOME`) y su propio registro de cuota.
+- **Luna** (Codex con tu cuenta de ChatGPT). `agentrelay cuota` pregunta al servidor local de Codex (`account/rateLimits/read`), sin gastar peticiones, y muestra el porcentaje que queda de cada ventana y cuándo se renueva. En el plan gratuito es una ventana de 30 días. Puedes tener hasta tres cuentas de ChatGPT (OpenAI 1/2/3), cada una con su carpeta y su propio registro de cuota; el enrutado las recorre en orden. Ver [Varias cuentas de ChatGPT](#varias-cuentas-de-chatgpt-openai-123).
 - **Antigravity** (`agy`, con tu cuenta de Google). Tiene dos cupos semanales: Gemini y el grupo Claude/GPT. `agy` no permite consultar la cuota fuera de su ventana, así que `agentrelay cuota` muestra lo que dejó registrado el último error; el porcentaje exacto se ve con `/usage` dentro de `agy`. Se instala con `curl -fsSL https://antigravity.google/cli/install.sh | bash` y se conecta con `agentrelay login antigravity`. Trabaja sin pedir permisos (`--dangerously-skip-permissions`) y sin sandbox, como OpenCode con `--auto`: delega solo en repositorios donde eso sea aceptable.
 - **OpenCode** queda para DeepSeek de pago. Puedes añadir modelos `-free` de OpenCode Go a `routing.freeOrder` (`agentrelay orden gratis antigravity cat-jam`), pero no publican su cuota.
 
-Cuando una IA indica que se agotó, queda marcada hasta la hora del error; si no da una hora, se reintenta a los 10, 30 y 60 minutos. Un éxito restablece la marca. El registro es de cada equipo (`~/.agentrelay/quota.json`).
+Cuando una IA indica que se agotó, queda marcada hasta la hora de recuperación; si no la da, se reintenta a los 10, 30 y 60 minutos (en las cuentas de ChatGPT se muestra como sin fecha conocida). Un éxito restablece la marca. El registro es de cada equipo (`~/.agentrelay/quota.json`), y cada cuenta de ChatGPT tiene el suyo.
 
 ### Enrutado automático
 Está desactivado por defecto (`routing.mode: "off"`): se usa siempre el ejecutor configurado. Actívalo con `agentrelay set routing auto` (o `--local` para un proyecto). Cada tarea empieza por el primer candidato disponible, en este orden:
 
-1. Luna con la cuota gratuita de ChatGPT. Si Codex usa una clave de API en vez de la cuenta de ChatGPT, se omite porque es de pago.
+1. Luna con la cuota gratuita de ChatGPT: recorre las cuentas OpenAI 1 → 2 → 3 antes de pasar a la siguiente IA. Si Codex usa una clave de API en vez de la cuenta de ChatGPT, se omite porque es de pago.
 2. Las gratuitas de `routing.freeOrder`, en el orden indicado; por defecto Antigravity con Gemini (`antigravity:auto`) y Antigravity con Claude Sonnet 4.6 (`antigravity:claude-sonnet-4-6`), cada una con su cupo semanal.
 3. La IA de pago de `routing.paidOrder`, por defecto solo DeepSeek V4.1 Flash de OpenCode Go (cupo de tu suscripción). Se cambia con `agentrelay orden pago <nombre>`; Luna por API (`luna-api`, con la clave de `agentrelay login --api`) no tiene tope de gasto.
 
-**Cómo cambiarlo, fácil:** `agentrelay orden` muestra el orden actual con el estado de cada IA (agotada hasta cuándo, sin configurar). `agentrelay orden pago <nombre>` cambia la IA de pago (con varios nombres, la lista exacta en ese orden); `agentrelay orden gratis <nombres>` fija las gratuitas (`antigravity`, `antigravity:<modelo>` o modelos `-free` de OpenCode Go); `agentrelay orden reset` vuelve al orden por defecto. Los nombres de pago son: `deepseek-flash-go` y `deepseek-pro-go` (tu suscripción de OpenCode Go), `deepseek-flash-api` y `deepseek-pro-api` (API directa de DeepSeek, con su propio saldo), `luna-go` (Luna por OpenCode Go) y `luna-api` (Luna por la API de OpenAI, con la clave de `agentrelay login --api`). Luna con la cuenta de ChatGPT (`luna-chatgpt`) va siempre la primera mientras haya cuota. Los mismos nombres sirven como atajos de `agentrelay use` (`use deepseek-flash-go`) para fijar el ejecutor cuando el enrutado está apagado.
+**Cómo cambiarlo, fácil:** `agentrelay orden` muestra el orden actual con el estado de cada IA (agotada hasta cuándo, sin configurar) y una línea por cada cuenta de ChatGPT. `agentrelay orden pago <nombre>` cambia la IA de pago (con varios nombres, la lista exacta en ese orden); `agentrelay orden gratis <nombres>` fija las gratuitas (`antigravity`, `antigravity:<modelo>` o modelos `-free` de OpenCode Go); `agentrelay orden reset` vuelve al orden por defecto. Los nombres de pago son: `deepseek-flash-go` y `deepseek-pro-go` (tu suscripción de OpenCode Go), `deepseek-flash-api` y `deepseek-pro-api` (API directa de DeepSeek, con su propio saldo), `luna-go` (Luna por OpenCode Go) y `luna-api` (Luna por la API de OpenAI, con la clave de `agentrelay login --api`). Luna con la cuenta de ChatGPT (`luna-chatgpt`) va siempre la primera mientras haya cuota. Los mismos nombres sirven como atajos de `agentrelay use` (`use deepseek-flash-go`) para fijar el ejecutor cuando el enrutado está apagado.
 
 Si durante una tarea se agota la cuota, el proveedor devuelve un límite de velocidad («Rate limit exceeded»), faltan credenciales o el modelo ya no existe, Cada **gratuita** se prueba dos veces seguidas (con 5 s de pausa) si falla por cuota, saldo, límite de velocidad o un fallo pasajero de conexión, y a la segunda salta a la siguiente; si el error ya dice cuándo se restablece la cuota, salta sin reintentar. La **IA de pago** se prueba hasta tres veces (pausas de 5 y 15 s) solo ante un fallo pasajero (límite de velocidad, red, 502/503/504, saturación); un error definitivo (saldo insuficiente, credenciales, modelo inexistente) la detiene a la primera. Si la IA de pago sigue fallando, la tarea **se detiene y se te pregunta qué IA usar**: nunca continúa sola con otra. Si falta la sesión o el modelo ya no existe, salta sin reintentar. El informe de una tarea detenida pide preguntar al usuario (nunca se continúa con otra IA sin su decisión). Cada tarea nueva empieza de nuevo por arriba y vuelve a los gratuitos cuando estén disponibles. `agentrelay watch` muestra los cambios (⇄); el informe incluye la sección «Enrutado» con los cambios, si hubo gasto y el aviso de privacidad. Una tarea que fija `model` no se enruta.
 
