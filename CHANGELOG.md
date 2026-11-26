@@ -63,6 +63,8 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ### Corregido
 
+- La ayuda de `agentrelay orden` (y `docs/COMANDOS.md`) nombra Antigravity entre los gratuitos.
+- Los tests ya no leen las cuentas ni la cuota reales de `~/.agentrelay`: con varias cuentas de ChatGPT conectadas fallaban cinco.
 - El test de `alternatives` sin Antigravity instalado ya no falla en Windows: espera la orden de instalación de cada sistema.
 
 - **Una sesión o clave caducada ya no bloquea la tarea si hay otra cuenta.** Se reconocen la sesión de ChatGPT caducada o revocada y el «Invalid credential» de OpenCode. Con dos o más cuentas, la que falla queda marcada como inutilizable (no caduca sola), se avisa de cómo rehacerla en `watch` y en el informe y el intento se repite con la siguiente, sin gastar reintentos. Con una sola cuenta se avisa y sigue el comportamiento habitual. Una cuenta de ChatGPT activa sin sesión ya no impide empezar si otra la tiene. Volver a iniciar sesión (`agentrelay cuenta openai <n>` o `agentrelay login`) borra la marca; `agentrelay orden` muestra «sesión caducada». Falta probarlo con una caducidad real.

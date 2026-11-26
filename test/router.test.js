@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EXECUTOR_DEFAULTS } from '../src/config.js';
 import { executorFor, parsePaidEntry, pickEntry, routeEntries } from '../src/router.js';
+import './aislar.js';
 
 test('routeEntries ordena Luna gratis, freeOrder y entradas de pago sin duplicados', () => {
   const entries = routeEntries({
