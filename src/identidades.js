@@ -7,12 +7,12 @@
 // ctx = { home, executor, run, leer }: todos opcionales y sustituibles en los tests.
 
 import { agentrelayHome } from './config.js';
-import { entornoCuenta, listarCuentas, MAX_CUENTAS, quotaIdCuenta } from './cuentas.js';
+import { cuentaActiva, entornoCuenta, listarCuentas, MAX_CUENTAS, quotaIdCuenta } from './cuentas.js';
 import {
-  activarCredencial, integracionDe, listarCredenciales, prepararCuenta as prepararOpencode, quotaIdCredencial, rotarCuenta as rotarOpencode,
+  activarCredencial, cuentaGuardada, integracionDe, listarCredenciales, prepararCuenta as prepararOpencode, quotaIdCredencial, rotarCuenta as rotarOpencode,
 } from './cuentas-opencode.js';
 import { marcarCuentaAgotada, readRateLimits } from './executors/codex.js';
-import { fechaDeRenovacion, getQuotaState, lastQuotaEvent, loadQuota, markQuotaAvailable, markQuotaExhausted } from './quota-state.js';
+import { fechaDeRenovacion, getQuotaState, lastQuotaEvent, loadQuota, markCredentialInvalid, markQuotaAvailable, markQuotaExhausted } from './quota-state.js';
 import { runProcess } from './proc.js';
 
 const openai = {
@@ -131,6 +131,81 @@ export async function prepararCuenta(executor, ctx = {}) {
 export async function rotarCuenta(executor, errorText, ctx = {}) {
   if (executor?.type === 'codex') return rotarOpenai(executor, errorText, ctx);
   if (executor?.type === 'opencode') return rotarOpencode(executor, errorText, ctx);
+  return null;
+}
+
+/** Sesión de ChatGPT caducada: describe la cuenta afectada y, si hay más, la marca y elige otra. */
+async function invalidarOpenai(executor, ctx) {
+  const { home = agentrelayHome(), now = new Date() } = ctx;
+  const cuentas = await openai.listar({ home });
+  const actual = cuentas.find((cuenta) => cuenta.id === (executor.account ?? cuentaActiva('luna', home)));
+  if (!actual) return null;
+  const resultado = {
+    proveedor: 'openai',
+    label: actual.etiqueta,
+    motivo: 'sesión caducada',
+    accion: `agentrelay cuenta ${actual.n}`,
+    cambio: null,
+  };
+  if (cuentas.length < 2) return resultado;
+  try {
+    markCredentialInvalid(openai.quotaId(actual.id), { home, now, reason: 'sesión caducada' });
+  } catch {
+    return resultado;
+  }
+  const siguiente = await prepararOpenai(executor, ctx);
+  if (siguiente && siguiente.id !== actual.id) {
+    resultado.cambio = {
+      proveedor: 'openai', from: actual.etiqueta, to: siguiente.label, total: cuentas.length, reason: 'credentials',
+    };
+  }
+  return resultado;
+}
+
+/** Clave de una integración de OpenCode no válida: describe la credencial y, si hay más, la marca y activa otra. */
+async function invalidarOpencode(executor, ctx) {
+  const { home = agentrelayHome(), run = runProcess, now = new Date() } = ctx;
+  const integracion = integracionDe(executor?.model);
+  if (!integracion) return null;
+  const credenciales = await listarCredenciales(executor, integracion, { run });
+  if (credenciales.length === 0) {
+    return {
+      proveedor: 'opencode', label: integracion, motivo: 'clave no válida', accion: 'opencode auth logout y opencode auth login', cambio: null,
+    };
+  }
+  const actualId = cuentaGuardada(integracion, home) ?? (credenciales.length === 1 ? credenciales[0].id : null);
+  const actual = credenciales.find((credencial) => credencial.id === actualId);
+  const resultado = {
+    proveedor: 'opencode',
+    label: actual?.label ?? integracion,
+    motivo: 'clave no válida',
+    accion: 'opencode auth logout y opencode auth login',
+    cambio: null,
+  };
+  if (credenciales.length < 2 || !actual) return resultado;
+  try {
+    markCredentialInvalid(quotaIdCredencial(integracion, actual.id), { home, now });
+  } catch {
+    return resultado;
+  }
+  const siguiente = await prepararOpencode(executor, { home, run, now });
+  if (siguiente && siguiente.id !== actual.id) {
+    resultado.cambio = {
+      proveedor: 'opencode', from: actual.label, to: siguiente.label, total: credenciales.length, reason: 'credentials',
+    };
+  }
+  return resultado;
+}
+
+/**
+ * Marca inutilizable la cuenta que falló por sesión caducada o clave revocada y, si hay otra, la deja lista.
+ * Devuelve null (nada que hacer) o { proveedor, label, motivo, accion, cambio }; `cambio` solo describe el
+ * paso a otra cuenta y es null cuando no se marca nada, hay una sola cuenta o falla al guardar la marca.
+ */
+export async function invalidarCuenta(executor, ctx = {}) {
+  if (executor?.forceApi) return null;
+  if (executor?.type === 'codex') return invalidarOpenai(executor, ctx);
+  if (executor?.type === 'opencode') return invalidarOpencode(executor, ctx);
   return null;
 }
 

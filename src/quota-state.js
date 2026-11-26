@@ -122,6 +122,19 @@ export function markCredentialInvalid(id, {
   return record;
 }
 
+/**
+ * Borra la marca de credencial inutilizable de una cuenta, sin tocar un agotamiento de cuota: solo actúa
+ * si el registro vigente tiene fuente 'credencial'. Devuelve true si la borró y false si no había nada que borrar.
+ */
+export function clearCredentialInvalid(id, { home = agentrelayHome(), now = new Date() } = {}) {
+  const quota = loadQuota(home);
+  if (quota.exhausted[id]?.fuente !== 'credencial') return false;
+  delete quota.exhausted[id];
+  saveQuota(quota, home);
+  logQuotaEvent(home, { id, event: 'restablecida', now });
+  return true;
+}
+
 function stateFor(quota, id, now) {
   const record = quota.exhausted[id];
   if (!record) return { state: 'available' };

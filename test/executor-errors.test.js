@@ -13,6 +13,22 @@ test('clasifica errores de credenciales', () => {
   }
 });
 
+test('clasifica una sesión de ChatGPT caducada y una clave de OpenCode no válida como credenciales', () => {
+  for (const text of [
+    'Your access token could not be refreshed because your refresh token has expired. Please log out and sign in again.',
+    'Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again.',
+    'Your access token could not be refreshed because your refresh token was already used. Please log out and sign in again.',
+    'ChatGPT auth is missing an access token',
+    'ChatGPT auth is missing a refresh token',
+    'Error: Invalid credential',
+    'Invalid credentials',
+  ]) {
+    assert.equal(classifyExecutorError(text), 'credentials', text);
+  }
+  // Un token de un servidor MCP no invalida la cuenta del ejecutor.
+  assert.equal(classifyExecutorError('MCP OAuth refresh token was rejected'), null);
+});
+
 test('clasifica errores de cuota o saldo', () => {
   for (const text of [
     'insufficient_quota', 'Quota exceeded', 'exceeded your current quota', 'billing issue', 'insufficient balance', 'out of credits', 'payment required', 'HTTP 402',

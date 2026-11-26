@@ -21,6 +21,14 @@ export function classifyExecutorError(text) {
     || /\b(?:status|http|error|code)[^a-z0-9]{0,3}401\b/.test(value)) {
     return 'credentials';
   }
+  // Sesión de ChatGPT caducada o clave de OpenCode no válida: la cuenta no sirve hasta volver a iniciar sesión.
+  // El «MCP OAuth refresh token was rejected» es de un servidor MCP y no invalida la cuenta del ejecutor.
+  if (/\byour access token could not be refreshed\b/.test(value)
+    || /\brefresh token (?:has expired|was revoked|was already used)\b/.test(value)
+    || /\bchatgpt auth is missing an? (?:access|refresh) token\b/.test(value)
+    || /\binvalid credentials?\b/.test(value)) {
+    return 'credentials';
+  }
   // El prompt del agente supera el límite de tokens por minuto del plan: ese modelo no sirve, aunque el aviso hable de planes de pago.
   if (/\brequest too large for model\b|\breduce your message size\b/.test(value)) return 'unavailable';
   if (/\b(?:insufficient_quota|quota exceeded|exceeded your current quota|billing|insufficient balance|out of credits|payment required)\b/.test(value)

@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   cuentaGuardada, integracionDe, listarCredenciales, prepararCuenta, quotaIdCredencial, rotarCuenta,
 } from '../src/cuentas-opencode.js';
+import { invalidarCuenta } from '../src/identidades.js';
 import { isAvailable, markQuotaExhausted } from '../src/quota-state.js';
 
 const NOW = new Date('2026-01-01T00:00:00Z');
@@ -111,6 +112,31 @@ test('cuentas de OpenCode: si todas están agotadas, rotar devuelve null', async
   }
   const run = fakeRun([credencial('cred_0001', 'Primera'), credencial('cred_0002', 'Segunda')]);
   assert.equal(await rotarCuenta(executor, 'insufficient_quota', { home, run, now: NOW }), null);
+  assert.equal(run.calls.filter(({ args }) => args.includes('switch')).length, 0);
+});
+
+test('cuentas de OpenCode: una clave no válida marca la actual y activa la otra', async (t) => {
+  const home = hogar(t);
+  guardar(home, 'cred_0001');
+  const run = fakeRun([credencial('cred_0001', 'Primera'), credencial('cred_0002', 'Segunda')]);
+  const resultado = await invalidarCuenta(executor, { home, run, now: NOW });
+  assert.equal(resultado.label, 'Primera');
+  assert.equal(resultado.motivo, 'clave no válida');
+  assert.equal(resultado.accion, 'opencode auth logout y opencode auth login');
+  assert.deepEqual(resultado.cambio, {
+    proveedor: 'opencode', from: 'Primera', to: 'Segunda', total: 2, reason: 'credentials',
+  });
+  assert.equal(isAvailable(quotaIdCredencial(INTEGRACION, 'cred_0001'), NOW, { home }), false);
+  assert.equal(cuentaGuardada(INTEGRACION, home), 'cred_0002');
+});
+
+test('cuentas de OpenCode: con una sola credencial no marca nada y no cambia', async (t) => {
+  const home = hogar(t);
+  const run = fakeRun([credencial('cred_0001', 'Única')]);
+  const resultado = await invalidarCuenta(executor, { home, run, now: NOW });
+  assert.equal(resultado.label, 'Única');
+  assert.equal(resultado.cambio, null);
+  assert.equal(isAvailable(quotaIdCredencial(INTEGRACION, 'cred_0001'), NOW, { home }), true);
   assert.equal(run.calls.filter(({ args }) => args.includes('switch')).length, 0);
 });
 

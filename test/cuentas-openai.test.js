@@ -6,10 +6,12 @@ import path from 'node:path';
 import { carpetaCuenta, crearCuenta, quotaIdCuenta } from '../src/cuentas.js';
 import { run } from '../src/executors/codex.js';
 import { readEvents } from '../src/events.js';
-import { prepararCuenta, rotarCuenta } from '../src/identidades.js';
+import { invalidarCuenta, prepararCuenta, rotarCuenta } from '../src/identidades.js';
 import { startRun } from '../src/orchestrator.js';
 import { pickEntry } from '../src/router.js';
-import { getQuotaState, lastQuotaEvent, loadQuota, markQuotaExhausted } from '../src/quota-state.js';
+import {
+  clearCredentialInvalid, getQuotaState, lastQuotaEvent, loadQuota, markCredentialInvalid, markQuotaExhausted,
+} from '../src/quota-state.js';
 import { normalizeTask } from '../src/task.js';
 import { baseTask, FAKE_CODEX, makeRepo, testConfig } from './helpers.js';
 
@@ -136,6 +138,54 @@ test('cuentas OpenAI: al rotar se marca la cuenta con la fecha del servidor y se
     const registro = loadQuota(ctx.home).exhausted[ID[1]];
     assert.equal(registro.fuente, 'servidor');
     assert.equal(Date.parse(registro.until), reset.getTime());
+  } finally { ctx.cleanup(); }
+});
+
+test('cuentas OpenAI: una sesión caducada marca la cuenta actual y pasa a la siguiente', async () => {
+  const ctx = contexto();
+  try {
+    const resultado = await invalidarCuenta(ctx.executor, { home: ctx.home });
+    assert.equal(resultado.label, 'OpenAI 1');
+    assert.equal(resultado.motivo, 'sesión caducada');
+    assert.equal(resultado.accion, 'agentrelay cuenta 1');
+    assert.deepEqual(resultado.cambio, {
+      proveedor: 'openai', from: 'OpenAI 1', to: 'OpenAI 2', total: 3, reason: 'credentials',
+    });
+    assert.equal(getQuotaState(ID[1], { home: ctx.home }).state, 'credential');
+  } finally { ctx.cleanup(); }
+});
+
+test('cuentas OpenAI: con una sola cuenta la sesión caducada no marca nada', async () => {
+  const ctx = contexto({ cuentas: 1 });
+  try {
+    const resultado = await invalidarCuenta(ctx.executor, { home: ctx.home });
+    assert.equal(resultado.label, 'OpenAI 1');
+    assert.equal(resultado.cambio, null);
+    assert.deepEqual(loadQuota(ctx.home).exhausted, {});
+  } finally { ctx.cleanup(); }
+});
+
+test('cuentas OpenAI: con forceApi no invalida ninguna cuenta', async () => {
+  const ctx = contexto();
+  try {
+    assert.equal(await invalidarCuenta({ ...ctx.executor, forceApi: true }, { home: ctx.home }), null);
+    assert.deepEqual(loadQuota(ctx.home).exhausted, {});
+  } finally { ctx.cleanup(); }
+});
+
+test('cuentas OpenAI: clearCredentialInvalid borra la marca de credencial pero no un agotamiento de cuota', async () => {
+  const ctx = contexto();
+  try {
+    const now = new Date();
+    markCredentialInvalid(ID[1], { home: ctx.home, now, reason: 'sesión caducada' });
+    assert.equal(getQuotaState(ID[1], { home: ctx.home, now }).state, 'credential');
+    assert.equal(clearCredentialInvalid(ID[1], { home: ctx.home, now }), true);
+    assert.equal(getQuotaState(ID[1], { home: ctx.home, now }).state, 'available');
+    assert.equal(lastQuotaEvent(loadQuota(ctx.home), ID[1]).event, 'restablecida');
+
+    markQuotaExhausted(ID[2], { home: ctx.home, now, resetAt: new Date(now.getTime() + 86_400_000) });
+    assert.equal(clearCredentialInvalid(ID[2], { home: ctx.home, now }), false);
+    assert.equal(getQuotaState(ID[2], { home: ctx.home, now }).state, 'exhausted');
   } finally { ctx.cleanup(); }
 });
 
