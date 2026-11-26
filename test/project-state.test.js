@@ -151,9 +151,9 @@ test('collectProjectState y ESTADO.md muestran el estado guardado de cada cuenta
     markCredentialInvalid(quotaIdCuenta('luna', 'cuenta-2'), { home, now });
     const conCredencial = await collectProjectState(repo.dir, { now });
     assert.equal(conCredencial.openaiAccounts[1].state, 'credential');
-    assert.equal(conCredencial.openaiAccounts[1].text, 'Sesión caducada → agentrelay cuenta 2');
+    assert.equal(conCredencial.openaiAccounts[1].text, 'Sesión caducada → agentrelay cuenta openai 2');
     const written = await writeProjectState(repo.dir, { now });
-    assert.match(readFileSync(written, 'utf8'), /## Cuentas de OpenAI\n\n- OpenAI 1: Disponible\n- OpenAI 2: Sesión caducada → agentrelay cuenta 2/);
+    assert.match(readFileSync(written, 'utf8'), /## Cuentas de OpenAI\n\n- OpenAI 1: Disponible\n- OpenAI 2: Sesión caducada → agentrelay cuenta openai 2/);
   } finally {
     if (originalHome === undefined) delete process.env.AGENTRELAY_HOME;
     else process.env.AGENTRELAY_HOME = originalHome;

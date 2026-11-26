@@ -15,8 +15,8 @@ Referencia completa de los comandos de `agentrelay`, con ejemplos. Para entender
 | Conectar la cuenta de ChatGPT (Luna) | `agentrelay login` |
 | Conectar la cuenta de Google (Antigravity) | `agentrelay login antigravity` |
 | Saber cuánto me queda de cada IA gratuita | `agentrelay cuota` |
-| Ver mis cuentas de ChatGPT o volver a iniciar sesión | `agentrelay cuenta` · `agentrelay cuenta <número>` |
-| Añadir otra cuenta de ChatGPT (máximo tres) | `agentrelay cuenta nueva` |
+| Ver mis cuentas de ChatGPT o volver a iniciar sesión | `agentrelay cuenta` · `agentrelay cuenta openai <número>` |
+| Añadir otra cuenta de ChatGPT (máximo tres) | `agentrelay cuenta nueva openai` |
 | Que AgentRelay elija solo la IA (gratis primero) | `agentrelay set routing auto` |
 | Ver en qué orden se prueban las IA | `agentrelay orden` |
 | Usar siempre una IA concreta | `agentrelay use antigravity` · `agentrelay use codex` |
@@ -63,9 +63,9 @@ El ejecutor las lee y las sigue sin que el orquestador copie su contenido; no pu
 |---|---|
 | «Antigravity CLI no está instalado» | Linux y macOS: `curl -fsSL https://antigravity.google/cli/install.sh \| bash`; Windows (PowerShell): `irm https://antigravity.google/cli/install.ps1 \| iex`. Después abre una terminal nueva |
 | Antigravity pregunta si confías en una carpeta | `agentrelay login antigravity` lo abre en una carpeta vacía de AgentRelay: responde «Yes» ahí, nunca en tu carpeta personal |
-| Luna: «agotada · se renueva …» | Espera a esa hora, añade otra cuenta (`agentrelay cuenta nueva`) o deja que el enrutado pase a Antigravity |
+| Luna: «agotada · se renueva …» | Espera a esa hora, añade otra cuenta (`agentrelay cuenta nueva openai`) o deja que el enrutado pase a Antigravity |
 | «sin sesión de ChatGPT» | `agentrelay login` |
-| «OpenAI n: Sesión caducada» | `agentrelay cuenta <n>` |
+| «OpenAI n: Sesión caducada» | `agentrelay cuenta openai <n>` |
 | «No existen estos archivos de "references"» | La ruta de una guía está mal escrita en la tarea |
 | Gemini CLI: «This client is no longer supported…» | Google cerró Gemini CLI para cuentas personales (junio de 2026); AgentRelay ya no lo usa |
 
@@ -310,12 +310,13 @@ Muestra, añade y quita las cuentas de ChatGPT (OpenAI 1/2/3) que usa Luna. En e
 
 ```
 agentrelay cuenta
-agentrelay cuenta <número>
-agentrelay cuenta nueva
-agentrelay cuenta quitar <número>
+agentrelay cuenta openai
+agentrelay cuenta openai <número>
+agentrelay cuenta nueva openai
+agentrelay cuenta quitar openai <número>
 ```
 
-Lista numerada de tus cuentas de ChatGPT para Luna (máximo tres: OpenAI 1/2/3), con su correo y lo que queda de cuota; en un terminal pregunta en qué número iniciar sesión. Las tareas usan siempre la primera cuenta disponible (1 → 2 → 3). cuenta <número> inicia sesión en esa cuenta si hace falta y cuenta nueva añade otra. Cada cuenta extra guarda su sesión en una carpeta propia de AgentRelay y tiene su propio registro de cuota. Las sesiones de OpenCode y Antigravity no se tocan. Revisa las condiciones de cada servicio antes de usar varias cuentas.
+Lista numerada de tus cuentas de ChatGPT para Luna (máximo tres: OpenAI 1/2/3), con su correo y lo que queda de cuota; en un terminal pregunta en qué número iniciar sesión. Las tareas usan siempre la primera cuenta disponible (1 → 2 → 3). cuenta openai <número> inicia sesión en esa cuenta si hace falta y cuenta nueva openai añade otra. Cada cuenta extra guarda su sesión en una carpeta propia de AgentRelay y tiene su propio registro de cuota. Las sesiones de OpenCode y Antigravity no se tocan. Revisa las condiciones de cada servicio antes de usar varias cuentas.
 
 | Opción | Qué hace |
 |---|---|
@@ -326,8 +327,9 @@ Lista numerada de tus cuentas de ChatGPT para Luna (máximo tres: OpenAI 1/2/3),
 Ejemplos:
 
 - `agentrelay cuenta`: Muestra las cuentas numeradas y pregunta en cuál iniciar sesión.
-- `agentrelay cuenta 2`: Inicia sesión en la cuenta número 2 si hace falta.
-- `agentrelay cuenta nueva`: Añade otra cuenta de ChatGPT (máximo tres).
+- `agentrelay cuenta openai 2`: Inicia sesión en la cuenta número 2 si hace falta.
+- `agentrelay cuenta nueva openai`: Añade otra cuenta de ChatGPT (máximo tres).
+- `agentrelay cuenta quitar openai 2`: Quita la cuenta número 2 y su sesión guardada.
 
 ### `agentrelay cuota`
 

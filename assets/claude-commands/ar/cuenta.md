@@ -1,6 +1,6 @@
 ---
 description: Muestra y cambia las cuentas de ChatGPT que usa Luna
-argument-hint: [número | nueva | quitar número]
+argument-hint: [openai [número] | nueva openai | quitar openai número]
 allowed-tools: Bash(agentrelay *)
 disable-model-invocation: true
 model: haiku

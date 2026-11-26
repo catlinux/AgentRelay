@@ -144,7 +144,7 @@ async function invalidarOpenai(executor, ctx) {
     proveedor: 'openai',
     label: actual.etiqueta,
     motivo: 'sesión caducada',
-    accion: `agentrelay cuenta ${actual.n}`,
+    accion: `agentrelay cuenta openai ${actual.n}`,
     cambio: null,
   };
   if (cuentas.length < 2) return resultado;

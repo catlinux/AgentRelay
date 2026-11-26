@@ -83,7 +83,7 @@ test('cuota: etiqueta cada cuenta de ChatGPT como OpenAI n y muestra la sesión 
   assert.ok(lines.includes('OpenAI 1 · cuenta de ChatGPT (Codex) · principal — sin respuesta'));
   assert.ok(lines.includes('OpenAI 2 · cuenta de ChatGPT (Codex) · cuenta-2@example.com — sin respuesta'));
   assert.ok(lines.includes('OpenAI 3 · cuenta de ChatGPT (Codex) · cuenta-3@example.com — sin respuesta'));
-  assert.ok(lines.includes('  ✖ sesión caducada → agentrelay cuenta 2'));
+  assert.ok(lines.includes('  ✖ sesión caducada → agentrelay cuenta openai 2'));
   assert.ok(lines.includes('  ✖ credencial no válida'));
   assert.doesNotMatch(renderQuotas(quotas, now), /hasta null|NaN/);
 });

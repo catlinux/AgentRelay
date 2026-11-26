@@ -1,9 +1,9 @@
 // `agentrelay cuenta`: cuentas gratuitas de ChatGPT (OpenAI 1/2/3), numeradas.
 //
-//   agentrelay cuenta             lista numerada con el correo y lo que queda; en un terminal pregunta en cuál iniciar sesión
-//   agentrelay cuenta 2           inicia sesión en la cuenta 2 si hace falta
-//   agentrelay cuenta nueva       añade otra cuenta de ChatGPT (máximo tres)
-//   agentrelay cuenta quitar 2    borra esa cuenta y su sesión (la principal no se puede quitar)
+//   agentrelay cuenta                  lista numerada con el correo y lo que queda; en un terminal pregunta en cuál iniciar sesión
+//   agentrelay cuenta openai [<n>]     igual que sin argumentos o inicia sesión en la cuenta n si hace falta
+//   agentrelay cuenta nueva openai     añade otra cuenta de ChatGPT (máximo tres)
+//   agentrelay cuenta quitar openai <n> borra esa cuenta y su sesión (la principal no se puede quitar)
 //
 // Las tareas usan siempre la primera cuenta disponible (1 → 2 → 3). Las sesiones de OpenCode y
 // Antigravity no se tocan: viven en su propia configuración.
@@ -58,9 +58,9 @@ function pintar(filas, out) {
   out('');
   out('Las tareas usan la primera cuenta disponible (1 → 2 → 3).');
   out('');
-  out('Iniciar sesión:  agentrelay cuenta <número>');
-  out('Añadir otra:     agentrelay cuenta nueva');
-  out('Quitar:          agentrelay cuenta quitar <número>');
+  out('Iniciar sesión:  agentrelay cuenta openai <número>');
+  out('Añadir otra:     agentrelay cuenta nueva openai');
+  out('Quitar:          agentrelay cuenta quitar openai <número>');
 }
 
 async function iniciarSesion(cuenta, config, values, out) {
@@ -90,12 +90,58 @@ async function preguntar(texto) {
   try { return (await rl.question(texto)).trim().toLowerCase(); } finally { rl.close(); }
 }
 
+const NUMERO = /^\d+$/;
+const USO = 'Uso: agentrelay cuenta [openai [<número>] | nueva openai | quitar openai <número>]';
+
+function cambioDeComando(comando) {
+  return `El comando ha cambiado. Usa: agentrelay cuenta ${comando}`;
+}
+
+function soloOpenai() {
+  return 'De momento solo está openai (por ejemplo: agentrelay cuenta nueva openai).';
+}
+
+/** Traduce los argumentos al modo de cuenta; los errores se devuelven sin consultar nada. */
+function planCuenta(positionals) {
+  const [primero, segundo, tercero] = positionals;
+  if (!primero) return { modo: 'lista' };
+  if (primero === 'openai') {
+    if (positionals.length === 1) return { modo: 'lista' };
+    if (positionals.length === 2 && NUMERO.test(segundo)) return { modo: 'usar', numero: segundo };
+    return { error: USO };
+  }
+  if (primero === 'nueva') {
+    if (positionals.length === 1) return { error: cambioDeComando('nueva openai') };
+    if (positionals.length > 2) return { error: USO };
+    if (segundo === 'openai') return { modo: 'nueva' };
+    if (segundo === 'luna') return { error: cambioDeComando('nueva openai') };
+    return { error: soloOpenai() };
+  }
+  if (primero === 'quitar') {
+    if (positionals.length > 3) return { error: USO };
+    if (positionals.length === 1) return { error: USO };
+    if (segundo === 'openai') {
+      return positionals.length === 3 && NUMERO.test(tercero) ? { modo: 'quitar', numero: tercero } : { error: USO };
+    }
+    if (NUMERO.test(segundo)) {
+      return { error: positionals.length === 2 ? cambioDeComando(`quitar openai ${segundo}`) : USO };
+    }
+    return { error: soloOpenai() };
+  }
+  if (NUMERO.test(primero)) return { error: cambioDeComando(`openai ${primero}`) };
+  return { error: soloOpenai() };
+}
+
 export async function cmdCuenta(positionals, values, { out = (line) => process.stdout.write(`${line}\n`), err = (line) => process.stderr.write(`${line}\n`) } = {}) {
+  const plan = planCuenta(positionals);
+  if (plan.error) {
+    err(plan.error);
+    return 1;
+  }
+
   const { config } = loadConfig({ cwd: values.cwd || process.cwd(), configPath: values.config });
-  const [primero, segundo] = positionals;
   try {
-    if (primero === 'nueva') {
-      if (segundo && segundo !== 'luna') throw new Error('Solo hay cuentas de Luna: agentrelay cuenta nueva');
+    if (plan.modo === 'nueva') {
       const cuenta = nombreLibre('luna');
       crearCuenta('luna', cuenta);
       try {
@@ -122,16 +168,16 @@ export async function cmdCuenta(positionals, values, { out = (line) => process.s
       return fila;
     };
 
-    if (primero === 'quitar') {
-      const fila = buscar(segundo);
+    if (plan.modo === 'quitar') {
+      const fila = buscar(plan.numero);
       if (fila.cuenta === PRINCIPAL) throw new Error('La cuenta principal no se quita desde AgentRelay (es la sesión normal de Codex).');
       borrarCuenta('luna', fila.cuenta);
       clearCredentialInvalid(quotaIdCuenta('luna', fila.cuenta));
       out(`✔ Quitada OpenAI ${fila.n} (${fila.correo || fila.cuenta}) y su sesión guardada.`);
       return 0;
     }
-    if (primero) {
-      await usar(buscar(primero), config, values, out);
+    if (plan.modo === 'usar') {
+      await usar(buscar(plan.numero), config, values, out);
       return 0;
     }
 

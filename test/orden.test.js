@@ -104,7 +104,7 @@ test('con varias cuentas de ChatGPT muestra el estado de cada una y resume la l�
     for (const cuenta of await estadoCuentas('openai', { now: ahora })) {
       assert.ok(lineas.includes(`     ${cuenta.etiqueta}: ${textoEstadoCuenta(cuenta)}`), `falta la línea de ${cuenta.etiqueta}`);
     }
-    assert.match(env.texto(), /OpenAI 2: Sesión caducada → agentrelay cuenta 2/);
+    assert.match(env.texto(), /OpenAI 2: Sesión caducada → agentrelay cuenta openai 2/);
     assert.doesNotMatch(env.texto(), /NaN/);
 
     markQuotaExhausted('codex:chatgpt@cuenta-3', { home: env.home, now: ahora, resetAt: new Date('2026-10-16T09:00:00') });

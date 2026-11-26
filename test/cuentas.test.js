@@ -40,7 +40,7 @@ test('cuentas: no se permite una cuarta cuenta de OpenAI', (t) => {
   crearCuenta('luna', 'cuenta-3', home);
   assert.throws(
     () => crearCuenta('luna', 'cuenta-4', home),
-    /Ya hay 3 cuentas de OpenAI: quita una con agentrelay cuenta quitar <número>\./,
+    /Ya hay 3 cuentas de OpenAI: quita una con agentrelay cuenta quitar openai <número>\./,
   );
   assert.deepEqual(listarCuentas('luna', home), ['principal', 'cuenta-2', 'cuenta-3']);
 });

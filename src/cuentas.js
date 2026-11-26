@@ -62,7 +62,7 @@ export function cuentaActiva(servicio, home = agentrelayHome()) {
 export function activarCuenta(servicio, nombre, home = agentrelayHome()) {
   comprobarServicio(servicio);
   comprobarNombre(nombre);
-  if (!listarCuentas(servicio, home).includes(nombre)) throw new Error(`No existe la cuenta "${nombre}" de ${servicio}. Créala con: agentrelay cuenta ${servicio} add ${nombre}`);
+  if (!listarCuentas(servicio, home).includes(nombre)) throw new Error(`No existe la cuenta "${nombre}" de ${servicio}. Mira las que hay con: agentrelay cuenta openai`);
   const data = leer(home);
   if (nombre === PRINCIPAL) delete data[servicio]; else data[servicio] = nombre;
   mkdirSync(home, { recursive: true });
@@ -74,7 +74,7 @@ export function crearCuenta(servicio, nombre, home = agentrelayHome()) {
   if (comprobarNombre(nombre) === PRINCIPAL) throw new Error('La cuenta principal ya existe.');
   const max = MAX_CUENTAS[servicio];
   if (max !== undefined && listarCuentas(servicio, home).length >= max) {
-    throw new Error(`Ya hay ${max} cuentas de OpenAI: quita una con agentrelay cuenta quitar <número>.`);
+    throw new Error(`Ya hay ${max} cuentas de OpenAI: quita una con agentrelay cuenta quitar openai <número>.`);
   }
   const dir = carpetaCuenta(servicio, nombre, home);
   mkdirSync(dir, { recursive: true });

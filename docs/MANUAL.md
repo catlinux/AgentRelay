@@ -18,7 +18,7 @@ Cada comando se llama igual en los dos sitios y admite los mismos argumentos. En
 | `use` | Cambia de IA (ejecutor, modelo, esfuerzo) o aplica un perfil. `use --list` lista todos los modelos. |
 | `orden` | Muestra o cambia el orden del enrutado con nombres claros, con el estado de cada IA y de cada cuenta de ChatGPT: `orden pago deepseek-pro-go`, `orden gratis antigravity antigravity:claude-sonnet-4-6`, `orden reset`. |
 | `cuota` | Cuánto queda en cada cuenta de ChatGPT (porcentaje y hora de renovación, consultado en directo) y si Antigravity está agotada. |
-| `cuenta` | Cuentas de ChatGPT (OpenAI 1/2/3): `cuenta` las lista e inicia sesión, `cuenta nueva` añade otra, `cuenta 2` inicia sesión en la 2, `cuenta quitar 2` la borra. |
+| `cuenta` | Cuentas de ChatGPT (OpenAI 1/2/3): `cuenta` las lista e inicia sesión, `cuenta nueva openai` añade otra, `cuenta openai 2` inicia sesión en la 2, `cuenta quitar openai 2` la borra. |
 | `status` | En qué punto está el proyecto y qué hacer ahora. |
 | `list` · `show [id]` | Tareas delegadas y el informe de una. |
 | `review <id> --decision …` | Acepta, corrige, escala o rechaza una tarea. |
@@ -95,10 +95,10 @@ La clave se guarda en un perfil propio de AgentRelay (`~/.agentrelay/codex-api/`
 Puedes tener hasta tres cuentas personales de ChatGPT, mostradas como OpenAI 1, OpenAI 2 y OpenAI 3 según su posición en la lista. **OpenAI 1 es la principal**: usa la sesión normal de Codex (`~/.codex`), compartida con la extensión de Codex de VS Code. Las otras guardan su sesión en carpetas propias (`~/.agentrelay/cuentas/luna/…`, vía `CODEX_HOME`), cada una con su registro de cuota.
 
 ```sh
-agentrelay cuenta                # lista las cuentas con correo y cuota restante; en un terminal, pregunta en cuál iniciar sesión
-agentrelay cuenta nueva          # añade otra: abre el navegador; con --device, usa un código de dispositivo
-agentrelay cuenta 2              # inicia sesión en la 2 si le hace falta
-agentrelay cuenta quitar 2       # la borra con su sesión; la principal no se puede quitar
+agentrelay cuenta                    # lista las cuentas con correo y cuota restante; en un terminal, pregunta en cuál iniciar sesión
+agentrelay cuenta nueva openai       # añade otra: abre el navegador; con --device, usa un código de dispositivo
+agentrelay cuenta openai 2           # inicia sesión en la 2 si le hace falta
+agentrelay cuenta quitar openai 2    # la borra con su sesión; la principal no se puede quitar
 ```
 
 La cuarta se rechaza. En el chat es `/ar:cuenta`.
@@ -115,12 +115,12 @@ Solo con todas las cuentas agotadas se sigue con el resto del enrutado (Antigrav
 OpenAI 1: Disponible
 OpenAI 1: No disponible hasta 03-12-2026 09:30
 OpenAI 2: No disponible; se vuelve a comprobar a las 14:20 (sin fecha de recuperación conocida)
-OpenAI 2: Sesión caducada → agentrelay cuenta 2
+OpenAI 2: Sesión caducada → agentrelay cuenta openai 2
 ```
 
 `status` solo muestra el bloque si Codex está configurado (ejecutor `codex`, enrutado `auto` o dos o más cuentas).
 
-**Sesión caducada o revocada:** con dos o más cuentas se marca (no caduca sola), se avisa en `watch` y en el informe y se pasa a otra. Con una sola cuenta se avisa y todo sigue como antes. Volver a iniciar sesión (`agentrelay cuenta <n>` o `agentrelay login`) borra la marca.
+**Sesión caducada o revocada:** con dos o más cuentas se marca (no caduca sola), se avisa en `watch` y en el informe y se pasa a otra. Con una sola cuenta se avisa y todo sigue como antes. Volver a iniciar sesión (`agentrelay cuenta openai <n>` o `agentrelay login`) borra la marca.
 
 Con una sola cuenta todo funciona como antes. La rotación con cuentas reales todavía no se ha probado.
 

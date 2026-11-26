@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { carpetaCuenta, crearCuenta, quotaIdCuenta } from '../src/cuentas.js';
+import { carpetaCuenta, crearCuenta, listarCuentas, quotaIdCuenta } from '../src/cuentas.js';
 import { cmdCuenta } from '../src/cuenta-cmd.js';
 import { run } from '../src/executors/codex.js';
 import { readEvents } from '../src/events.js';
@@ -149,7 +149,7 @@ test('cuentas OpenAI: una sesión caducada marca la cuenta actual y pasa a la si
     const resultado = await invalidarCuenta(ctx.executor, { home: ctx.home });
     assert.equal(resultado.label, 'OpenAI 1');
     assert.equal(resultado.motivo, 'sesión caducada');
-    assert.equal(resultado.accion, 'agentrelay cuenta 1');
+    assert.equal(resultado.accion, 'agentrelay cuenta openai 1');
     assert.deepEqual(resultado.cambio, {
       proveedor: 'openai', from: 'OpenAI 1', to: 'OpenAI 2', total: 3, reason: 'credentials',
     });
@@ -200,7 +200,7 @@ test('cuenta: una cuenta marcada como caducada vuelve a iniciar sesión y borra 
     markCredentialInvalid(ID[1], { home: ctx.home, now });
     const salida = [];
     const errores = [];
-    const code = await cmdCuenta(['1'], { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
+    const code = await cmdCuenta(['openai', '1'], { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
     assert.equal(code, 0, errores.join('\n'));
     assert.deepEqual(ctx.calls(), [['login']]);
     assert.equal(getQuotaState(ID[1], { home: ctx.home, now }).state, 'available');
@@ -215,7 +215,7 @@ test('cuenta quitar borra también la marca de credencial de la cuenta quitada',
     markCredentialInvalid(ID[2], { home: ctx.home, now, reason: 'sesión caducada' });
     const salida = [];
     const errores = [];
-    const code = await cmdCuenta(['quitar', '2'], { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
+    const code = await cmdCuenta(['quitar', 'openai', '2'], { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
     assert.equal(code, 0, errores.join('\n'));
     assert.equal(getQuotaState(ID[2], { home: ctx.home, now }).state, 'available');
   } finally { ctx.cleanup(); }
@@ -308,7 +308,7 @@ test('orquestador: una sesión caducada marca la cuenta y la tarea sigue con la 
     const eventos = readEvents(repo.dir, state.id);
     assert.deepEqual(
       eventos.filter((event) => event.type === 'account_invalid').map(({ label, motivo, accion }) => [label, motivo, accion]),
-      [['OpenAI 1', 'sesión caducada', 'agentrelay cuenta 1']],
+      [['OpenAI 1', 'sesión caducada', 'agentrelay cuenta openai 1']],
     );
     assert.deepEqual(
       eventos.filter((event) => event.type === 'account_switch').map(({ from, to, reason }) => [from, to, reason]),
@@ -316,14 +316,14 @@ test('orquestador: una sesión caducada marca la cuenta y la tarea sigue con la 
     );
     const informe = readFileSync(path.join(runDir(repo.dir, state.id), 'report.md'), 'utf8');
     assert.match(informe, /## Cuentas/);
-    assert.match(informe, /OpenAI 1: sesión caducada → agentrelay cuenta 1/);
+    assert.match(informe, /OpenAI 1: sesión caducada → agentrelay cuenta openai 1/);
   } finally {
     repo.cleanup();
     ctx.cleanup();
   }
 });
 
-test('cuenta: la lista y el mensaje de "cuenta <número>" usan "OpenAI n" y no hablan de una cuenta en uso', async () => {
+test('cuenta: la lista y el mensaje de "cuenta openai <número>" usan "OpenAI n" y no hablan de una cuenta en uso', async () => {
   const ctx = contexto();
   try {
     writeFileSync(path.join(ctx.root, 'agentrelay.config.json'), JSON.stringify({ executor: ctx.executor }));
@@ -345,14 +345,20 @@ test('cuenta: la lista y el mensaje de "cuenta <número>" usan "OpenAI n" y no h
     assert.match(texto, /Cuentas de ChatGPT \(OpenAI\)/);
     for (const [n, email] of Object.entries(correos)) assert.match(texto, new RegExp(`OpenAI ${n}  ${email}`));
     assert.match(texto, /Las tareas usan la primera cuenta disponible \(1 → 2 → 3\)\./);
-    assert.match(texto, /Iniciar sesión:  agentrelay cuenta <número>/);
-    assert.match(texto, /Añadir otra:     agentrelay cuenta nueva/);
-    assert.match(texto, /Quitar:          agentrelay cuenta quitar <número>/);
+    assert.match(texto, /Iniciar sesión:  agentrelay cuenta openai <número>/);
+    assert.match(texto, /Añadir otra:     agentrelay cuenta nueva openai/);
+    assert.match(texto, /Quitar:          agentrelay cuenta quitar openai <número>/);
     assert.doesNotMatch(texto, /●|en uso/);
     assert.deepEqual(ctx.calls(), []);
 
     salida.length = 0;
-    const code2 = await cmdCuenta(['2'], { cwd: ctx.root }, { out, err });
+    const codeOpenai = await cmdCuenta(['openai'], { cwd: ctx.root }, { out, err });
+    assert.equal(codeOpenai, 0, errores.join('\n'));
+    assert.match(salida.join('\n'), /Iniciar sesión:  agentrelay cuenta openai <número>/);
+    assert.deepEqual(ctx.calls(), []);
+
+    salida.length = 0;
+    const code2 = await cmdCuenta(['openai', '2'], { cwd: ctx.root }, { out, err });
     assert.equal(code2, 0, errores.join('\n'));
     assert.deepEqual(salida, [
       `✔ OpenAI 2: ${correos[2]} (queda 90 %). Las tareas usan la primera cuenta disponible (1 → 2 → 3).`,
@@ -367,9 +373,38 @@ test('cuenta nueva: con tres cuentas avisa del máximo y no abre ningún inicio 
     writeFileSync(path.join(ctx.root, 'agentrelay.config.json'), JSON.stringify({ executor: ctx.executor }));
     const salida = [];
     const errores = [];
-    const code = await cmdCuenta(['nueva'], { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
+    const code = await cmdCuenta(['nueva', 'openai'], { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
     assert.equal(code, 1);
     assert.match(errores.join('\n'), /Ya hay 3 cuentas de OpenAI/);
+    assert.deepEqual(ctx.calls(), []);
+  } finally { ctx.cleanup(); }
+});
+
+test('cuenta: las formas antiguas y un proveedor desconocido fallan sin tocar las cuentas ni iniciar sesión', async () => {
+  const ctx = contexto();
+  try {
+    writeFileSync(path.join(ctx.root, 'agentrelay.config.json'), JSON.stringify({ executor: ctx.executor }));
+    const antes = listarCuentas('luna', ctx.home);
+    const casos = [
+      { args: ['2'], comando: 'agentrelay cuenta openai 2' },
+      { args: ['nueva'], comando: 'agentrelay cuenta nueva openai' },
+      { args: ['nueva', 'luna'], comando: 'agentrelay cuenta nueva openai' },
+      { args: ['quitar', '2'], comando: 'agentrelay cuenta quitar openai 2' },
+    ];
+    for (const { args, comando } of casos) {
+      const salida = [];
+      const errores = [];
+      const code = await cmdCuenta(args, { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
+      assert.equal(code, 1, `${args.join(' ')}: ${errores.join(' ')}`);
+      assert.ok(errores.join('\n').includes(comando), `${args.join(' ')}: ${errores.join(' ')}`);
+      assert.deepEqual(salida, []);
+    }
+
+    const errores = [];
+    const code = await cmdCuenta(['nueva', 'opencode'], { cwd: ctx.root }, { out: () => {}, err: (line) => errores.push(line) });
+    assert.equal(code, 1);
+    assert.match(errores.join('\n'), /solo está openai/);
+    assert.deepEqual(listarCuentas('luna', ctx.home), antes);
     assert.deepEqual(ctx.calls(), []);
   } finally { ctx.cleanup(); }
 });

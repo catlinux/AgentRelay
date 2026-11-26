@@ -65,7 +65,7 @@ Uso:
   agentrelay recover [id]           Recupera ejecuciones interrumpidas
   agentrelay watch [id]             Sigue en directo una ejecución (sin id, sigue todas las nuevas)
   agentrelay cuota [--json]         Cuánto queda de cada IA gratuita y cuándo se renueva
-  agentrelay cuenta [<número> | nueva | quitar <número>]
+  agentrelay cuenta [openai [<número>] | nueva openai | quitar openai <número>]
                                     Varias cuentas gratuitas de Luna (OpenCode no se toca)
   agentrelay orden [gratis <modelos> | pago <nombres> | reset]
                                     Muestra o cambia el orden del enrutado (Luna, Antigravity, pago)

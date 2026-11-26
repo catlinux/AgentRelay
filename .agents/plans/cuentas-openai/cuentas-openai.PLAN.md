@@ -24,7 +24,7 @@ Hasta tres cuentas personales de ChatGPT, mostradas como «OpenAI 1/2/3», con e
 ## Pasos
 
 ### Paso 0 — Prueba real previa (usuario) · [ ]
-Con una segunda cuenta de ChatGPT: `agentrelay cuenta nueva`, `agentrelay cuota` y una tarea corta con esa cuenta activa. Terminado: `cuota` muestra correos y cuotas distintos y la tarea gasta de la cuenta 2. Si `CODEX_HOME` no aísla la sesión, parar y anotarlo aquí.
+Con una segunda cuenta de ChatGPT: `agentrelay cuenta nueva openai`, `agentrelay cuota` y una tarea corta con esa cuenta activa. Terminado: `cuota` muestra correos y cuotas distintos y la tarea gasta de la cuenta 2. Si `CODEX_HOME` no aísla la sesión, parar y anotarlo aquí.
 
 ### Paso 1 — Interfaz de identidades y estado de cuota · [x] (2026-11-26, ejecuciones 20261126-190956-f238 y 20261126-194356-b8fc)
 - Ejecutor: AgentRelay, esfuerzo medio, en dos tareas (1a quota-state, 1b identidades); revisión de la sesión.
@@ -55,7 +55,7 @@ Hecho así: `prepararCuenta`/`rotarCuenta` de `src/identidades.js` despachan por
 
 ### Paso 3 — Credenciales caducadas · [x] (2026-11-26, ejecuciones 20261126-201136-c1d9, 20261126-201525-89a9 y 20261126-202313-1340)
 
-Hecho así: textos reales de Codex (sacados de su binario) e «Invalid credential» en `classifyExecutorError`; `identidades.invalidarCuenta` marca solo con 2+ cuentas; el orquestador exige que el patrón esté en `result.error` y que no sea el respaldo por API; `preflight` y `entryUsable` admiten cualquier cuenta con sesión; `cuenta <n>` y `login` borran la marca. Pendiente para el paso 5: `orden` muestra el estado de la entrada, no de cada cuenta (tampoco las credenciales de OpenCode). Sin probar con una caducidad real.
+Hecho así: textos reales de Codex (sacados de su binario) e «Invalid credential» en `classifyExecutorError`; `identidades.invalidarCuenta` marca solo con 2+ cuentas; el orquestador exige que el patrón esté en `result.error` y que no sea el respaldo por API; `preflight` y `entryUsable` admiten cualquier cuenta con sesión; `cuenta openai <n>` y `login` borran la marca. Pendiente para el paso 5: `orden` muestra el estado de la entrada, no de cada cuenta (tampoco las credenciales de OpenCode). Sin probar con una caducidad real.
 - Ejecutor: AgentRelay, esfuerzo medio.
 - Archivos: `src/executors/common.js`, `src/orchestrator.js`, test.
 - Contenido: reconocer sesión caducada o revocada de Codex y «Invalid credential» de OpenCode; `markCredentialInvalid`, avisar «OpenAI n: sesión caducada → agentrelay cuenta n» (en `watch` e informe) y rotar. Con una sola cuenta, avisar y dejar actuar al enrutado. Cubre el punto de OpenCode del TODO y el paso 6 de `cuentas-opencode.PLAN.md`. Tras un `login` correcto, `markQuotaAvailable` de esa cuenta.
@@ -71,16 +71,16 @@ Hecho así: `textoEstadoCuenta(cuenta)` exportada en `src/project-state.js` (el 
   - `OpenAI 1: No disponible hasta 03-12-2026 09:30` (`servidor` o `error`)
   - `OpenAI 2: No disponible; se vuelve a comprobar a las 14:20 (sin fecha de recuperación conocida)` (`estimacion`)
   - `OpenAI 3: Disponible`
-  - `OpenAI 2: Sesión caducada → agentrelay cuenta 2` (`credencial`)
+  - `OpenAI 2: Sesión caducada → agentrelay cuenta openai 2` (`credencial`)
   - Con una sola cuenta, una línea «OpenAI 1». Sin Codex configurado, sin bloque.
 - Terminado: test de las cuatro líneas; `ESTADO.md` (`status --write`) incluye el bloque.
 
 ### Paso 5 — `cuenta`, `orden` y `cuota` · [x] (2026-11-26, ejecuciones 20261126-204141-a091 y 20261126-204852-1ac8)
 
-Hecho así: `orden` muestra una línea por cuenta (también con una sola) y, con dos o más, la entrada dice «disponible» si alguna lo está y «sin cuentas disponibles» si ninguna. Como las tareas usan la primera disponible, `cuenta` y `cuota` ya no muestran cuenta «en uso» (`cuenta <n>` inicia sesión si hace falta y sigue llamando a `activarCuenta`, que solo afecta a `login` y a las comprobaciones). Las credenciales de OpenCode en `orden` quedan en `TODO.md`. Para el paso 6: `docs/COMANDOS.md` conserva la ayuda antigua.
+Hecho así: `orden` muestra una línea por cuenta (también con una sola) y, con dos o más, la entrada dice «disponible» si alguna lo está y «sin cuentas disponibles» si ninguna. Como las tareas usan la primera disponible, `cuenta` y `cuota` ya no muestran cuenta «en uso» (`cuenta openai <n>` inicia sesión si hace falta y sigue llamando a `activarCuenta`, que solo afecta a `login` y a las comprobaciones). Las credenciales de OpenCode en `orden` quedan en `TODO.md`. Para el paso 6: `docs/COMANDOS.md` conserva la ayuda antigua.
 - Ejecutor: AgentRelay, esfuerzo bajo.
 - Archivos: `src/cuenta-cmd.js`, `src/orden.js`, `src/cuota.js`, tests.
-- Contenido: etiquetas «OpenAI n»; `cuenta nueva` muestra el error de la cuarta cuenta; `orden` muestra una línea por cuenta bajo la entrada de ChatGPT con el mismo texto de estado que `status`; `orden` y `cuota` tratan el estado `credential` (hoy esperan `until` o `nextProbe`).
+- Contenido: etiquetas «OpenAI n»; `cuenta nueva openai` muestra el error de la cuarta cuenta; `orden` muestra una línea por cuenta bajo la entrada de ChatGPT con el mismo texto de estado que `status`; `orden` y `cuota` tratan el estado `credential` (hoy esperan `until` o `nextProbe`).
 - Terminado: `npm test` en verde.
 
 ### Paso 6 — Documentación · [x] (2026-11-26, ejecución 20261126-205623-8c55 y sesión)

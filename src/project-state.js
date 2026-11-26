@@ -105,7 +105,7 @@ export function textoEstadoCuenta(cuenta) {
   const { estado, n } = cuenta;
   if (estado.state === 'exhausted') return `No disponible hasta ${fechaHora(estado.until)}`;
   if (estado.state === 'unknown') return `No disponible; se vuelve a comprobar a las ${hora(estado.nextProbe)} (sin fecha de recuperación conocida)`;
-  if (estado.state === 'credential') return `Sesión caducada → agentrelay cuenta ${n}`;
+  if (estado.state === 'credential') return `Sesión caducada → agentrelay cuenta openai ${n}`;
   return 'Disponible';
 }
 

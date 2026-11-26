@@ -287,8 +287,8 @@ const COMMANDS = {
 
   cuenta: {
     summary: 'Muestra, añade y quita las cuentas de ChatGPT (OpenAI 1/2/3) que usa Luna.',
-    usage: ['agentrelay cuenta', 'agentrelay cuenta <número>', 'agentrelay cuenta nueva', 'agentrelay cuenta quitar <número>'],
-    description: 'Lista numerada de tus cuentas de ChatGPT para Luna (máximo tres: OpenAI 1/2/3), con su correo y lo que queda de cuota; en un terminal pregunta en qué número iniciar sesión. Las tareas usan siempre la primera cuenta disponible (1 → 2 → 3). cuenta <número> inicia sesión en esa cuenta si hace falta y cuenta nueva añade otra. Cada cuenta extra guarda su sesión en una carpeta propia de AgentRelay y tiene su propio registro de cuota. Las sesiones de OpenCode y Antigravity no se tocan. Revisa las condiciones de cada servicio antes de usar varias cuentas.',
+    usage: ['agentrelay cuenta', 'agentrelay cuenta openai', 'agentrelay cuenta openai <número>', 'agentrelay cuenta nueva openai', 'agentrelay cuenta quitar openai <número>'],
+    description: 'Lista numerada de tus cuentas de ChatGPT para Luna (máximo tres: OpenAI 1/2/3), con su correo y lo que queda de cuota; en un terminal pregunta en qué número iniciar sesión. Las tareas usan siempre la primera cuenta disponible (1 → 2 → 3). cuenta openai <número> inicia sesión en esa cuenta si hace falta y cuenta nueva openai añade otra. Cada cuenta extra guarda su sesión en una carpeta propia de AgentRelay y tiene su propio registro de cuota. Las sesiones de OpenCode y Antigravity no se tocan. Revisa las condiciones de cada servicio antes de usar varias cuentas.',
     options: [
       ['--device', 'Con una cuenta de Luna, inicia sesión con el código de dispositivo.'],
       ['--cwd <dir>', 'Indica el directorio desde el que se carga la configuración.'],
@@ -296,8 +296,9 @@ const COMMANDS = {
     ],
     examples: [
       ['agentrelay cuenta', 'Muestra las cuentas numeradas y pregunta en cuál iniciar sesión.'],
-      ['agentrelay cuenta 2', 'Inicia sesión en la cuenta número 2 si hace falta.'],
-      ['agentrelay cuenta nueva', 'Añade otra cuenta de ChatGPT (máximo tres).'],
+      ['agentrelay cuenta openai 2', 'Inicia sesión en la cuenta número 2 si hace falta.'],
+      ['agentrelay cuenta nueva openai', 'Añade otra cuenta de ChatGPT (máximo tres).'],
+      ['agentrelay cuenta quitar openai 2', 'Quita la cuenta número 2 y su sesión guardada.'],
     ],
   },
   cuota: {

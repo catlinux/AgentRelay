@@ -64,7 +64,7 @@ export async function collectQuotas({ config, now = new Date(), readers = {} } =
       ventanas: luna.ok ? luna.windows.map((w) => ({
         nombre: windowName(w.windowMinutes), quedaPct: w.usedPercent == null ? null : Math.max(0, 100 - w.usedPercent), resetAt: w.resetAt,
       })) : [],
-      registro: recordedState(quotaIdCuenta('luna', cuenta), now, { credentialNote: `sesión caducada → agentrelay cuenta ${n}` }),
+      registro: recordedState(quotaIdCuenta('luna', cuenta), now, { credentialNote: `sesión caducada → agentrelay cuenta openai ${n}` }),
     });
   }
 
