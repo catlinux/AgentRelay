@@ -8,6 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectProjectState, renderProjectState, writeProjectState } from '../src/project-state.js';
 import { PROJECT_BLOCK } from '../src/instructions.js';
+import { crearCuenta, quotaIdCuenta } from '../src/cuentas.js';
+import { markCredentialInvalid, markQuotaExhausted } from '../src/quota-state.js';
 import { createRunDir, ensureWorkspace, saveState } from '../src/store.js';
 import { git, makeRepo } from './helpers.js';
 
@@ -102,6 +104,7 @@ test('status --json imprime JSON y status rechaza carpetas fuera de git', () => 
     const json = run(['status', '--json'], repo.dir, home);
     assert.equal(json.status, 0, json.stderr);
     assert.equal(JSON.parse(json.stdout).name, path.basename(repo.dir));
+    assert.deepEqual(JSON.parse(json.stdout).openaiAccounts, [{ n: 1, label: 'OpenAI 1', state: 'available', text: 'Disponible' }]);
     const md = run(['status'], repo.dir, home);
     assert.equal(md.status, 0, md.stderr);
     assert.match(md.stdout, /^# Estado de /);
@@ -122,4 +125,60 @@ test('collectProjectState prefiere la sección «Ahora» del TODO.md y, sin ella
     writeFileSync(path.join(repo.dir, 'TODO.md'), '# TODO\n\n- [ ] Uno\n- [ ] Dos\n');
     assert.deepEqual((await collectProjectState(repo.dir, { now: new Date() })).todo, ['Uno', 'Dos']);
   } finally { repo.cleanup(); }
+});
+
+test('collectProjectState y ESTADO.md muestran el estado guardado de cada cuenta de OpenAI', async () => {
+  const repo = makeRepo();
+  const originalHome = process.env.AGENTRELAY_HOME;
+  const home = path.join(repo.dir, 'home');
+  process.env.AGENTRELAY_HOME = home;
+  try {
+    crearCuenta('luna', 'cuenta-2', home);
+    crearCuenta('luna', 'cuenta-3', home);
+    const now = new Date(2026, 10, 26, 10, 0);
+    markQuotaExhausted(quotaIdCuenta('luna', 'cuenta-2'), { home, now, resetAt: new Date(2026, 10, 27, 18, 30) });
+    markQuotaExhausted(quotaIdCuenta('luna', 'cuenta-3'), { home, now });
+    const state = await collectProjectState(repo.dir, { now });
+    assert.deepEqual(state.openaiAccounts, [
+      { n: 1, label: 'OpenAI 1', state: 'available', text: 'Disponible' },
+      { n: 2, label: 'OpenAI 2', state: 'exhausted', text: 'No disponible hasta 27-11-2026 18:30' },
+      { n: 3, label: 'OpenAI 3', state: 'unknown', text: 'No disponible; se vuelve a comprobar a las 10:10 (sin fecha de recuperación conocida)' },
+    ]);
+    assert.match(
+      renderProjectState(state),
+      /## Resumen[\s\S]*## Cuentas de OpenAI\n\n- OpenAI 1: Disponible\n- OpenAI 2: No disponible hasta 27-11-2026 18:30\n- OpenAI 3: No disponible; se vuelve a comprobar a las 10:10 \(sin fecha de recuperación conocida\)\n\n## Últimas ejecuciones/,
+    );
+    markCredentialInvalid(quotaIdCuenta('luna', 'cuenta-2'), { home, now });
+    const conCredencial = await collectProjectState(repo.dir, { now });
+    assert.equal(conCredencial.openaiAccounts[1].state, 'credential');
+    assert.equal(conCredencial.openaiAccounts[1].text, 'Sesión caducada → agentrelay cuenta 2');
+    const written = await writeProjectState(repo.dir, { now });
+    assert.match(readFileSync(written, 'utf8'), /## Cuentas de OpenAI\n\n- OpenAI 1: Disponible\n- OpenAI 2: Sesión caducada → agentrelay cuenta 2/);
+  } finally {
+    if (originalHome === undefined) delete process.env.AGENTRELAY_HOME;
+    else process.env.AGENTRELAY_HOME = originalHome;
+    repo.cleanup();
+  }
+});
+
+test('collectProjectState muestra solo «OpenAI 1» con Codex y omite el bloque sin Codex', async () => {
+  const repo = makeRepo();
+  const originalHome = process.env.AGENTRELAY_HOME;
+  process.env.AGENTRELAY_HOME = path.join(repo.dir, 'home');
+  try {
+    const conCodex = await collectProjectState(repo.dir, { now: new Date() });
+    assert.deepEqual(conCodex.openaiAccounts, [{ n: 1, label: 'OpenAI 1', state: 'available', text: 'Disponible' }]);
+    assert.match(renderProjectState(conCodex), /## Cuentas de OpenAI\n\n- OpenAI 1: Disponible\n\n## Últimas ejecuciones/);
+    writeFileSync(path.join(repo.dir, 'agentrelay.config.json'), '{\n  "executor": { "type": "opencode" },\n  "routing": { "mode": "off" }\n}\n');
+    const sinCodex = await collectProjectState(repo.dir, { now: new Date() });
+    assert.deepEqual(sinCodex.openaiAccounts, []);
+    assert.doesNotMatch(renderProjectState(sinCodex), /Cuentas de OpenAI/);
+    writeFileSync(path.join(repo.dir, 'agentrelay.config.json'), '{\n  "executor": { "type": "opencode" },\n  "routing": { "mode": "auto" }\n}\n');
+    const conEnrutado = await collectProjectState(repo.dir, { now: new Date() });
+    assert.equal(conEnrutado.openaiAccounts.length, 1);
+  } finally {
+    if (originalHome === undefined) delete process.env.AGENTRELAY_HOME;
+    else process.env.AGENTRELAY_HOME = originalHome;
+    repo.cleanup();
+  }
 });

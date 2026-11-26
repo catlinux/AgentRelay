@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import path from 'node:path';
 import { loadConfig } from './config.js';
 import { isClean, pendingChanges } from './git.js';
+import { estadoCuentas } from './identidades.js';
 import { blockStatus, executorInstructionsNotice, PROJECT_BLOCK, projectBlockStatus } from './instructions.js';
 import { isOrphaned, lastActivityMs } from './orphans.js';
 import { runProcess } from './proc.js';
@@ -55,6 +56,14 @@ export async function collectProjectState(root, { now = new Date() } = {}) {
   const awaitingReview = allRuns.filter(({ state }) => state.status === 'awaiting_review').map(({ id }) => id);
   const interrupted = allRuns.filter(({ interrupted: value }) => value).map(({ id }) => id);
   const running = allRuns.filter(({ state, interrupted: value }) => state.status === 'running' && !value).map(({ id }) => id);
+  // Estado guardado de cada cuenta de ChatGPT; sin Codex configurado no se muestra ningún bloque.
+  const cuentasOpenai = await estadoCuentas('openai', { now });
+  const muestraCuentas = loaded.config.executor.type === 'codex'
+    || loaded.config.routing.mode === 'auto'
+    || cuentasOpenai.length >= 2;
+  const openaiAccounts = muestraCuentas
+    ? cuentasOpenai.map((cuenta) => ({ n: cuenta.n, label: cuenta.etiqueta, state: cuenta.estado.state, text: textoEstadoCuenta(cuenta) }))
+    : [];
   const next = [];
   if (awaitingReview.length) next.push(`Revisa la ejecución ${awaitingReview[0]} con agentrelay show ${awaitingReview[0]} y decide con agentrelay review`);
   else if (interrupted.length) next.push(`Recupera con agentrelay recover ${interrupted[0]}`);
@@ -77,6 +86,7 @@ export async function collectProjectState(root, { now = new Date() } = {}) {
       thinking: loaded.config.executor.thinking,
       origin: loaded.origins['executor.type'] || 'defecto',
     },
+    openaiAccounts,
     instructions, runs: { total: allRuns.length, awaitingReview, running, interrupted, recent }, todo, next,
   };
 }
@@ -84,6 +94,20 @@ export async function collectProjectState(root, { now = new Date() } = {}) {
 const ES_BLOCK = { current: 'al día', outdated: 'desactualizado', missing: 'sin el bloque de AgentRelay', nofile: 'no existe' };
 const ES_EFFORT = { none: 'ninguno', low: 'bajo', medium: 'medio', high: 'alto', xhigh: 'extremo', max: 'máximo' };
 const esBlock = (value) => ES_BLOCK[value] || value;
+
+const dosDigitos = (value) => String(value).padStart(2, '0');
+// Fecha y hora locales con guion, sin Intl, para que el formato no dependa de la configuración regional.
+const fechaHora = (date) => `${dosDigitos(date.getDate())}-${dosDigitos(date.getMonth() + 1)}-${date.getFullYear()} ${dosDigitos(date.getHours())}:${dosDigitos(date.getMinutes())}`;
+const hora = (date) => `${dosDigitos(date.getHours())}:${dosDigitos(date.getMinutes())}`;
+
+/** Texto del estado de una cuenta de `estadoCuentas`, sin la etiqueta (lo comparten `status` y `orden`). */
+export function textoEstadoCuenta(cuenta) {
+  const { estado, n } = cuenta;
+  if (estado.state === 'exhausted') return `No disponible hasta ${fechaHora(estado.until)}`;
+  if (estado.state === 'unknown') return `No disponible; se vuelve a comprobar a las ${hora(estado.nextProbe)} (sin fecha de recuperación conocida)`;
+  if (estado.state === 'credential') return `Sesión caducada → agentrelay cuenta ${n}`;
+  return 'Disponible';
+}
 
 export function renderProjectState(state) {
   const date = new Intl.DateTimeFormat('es-ES', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(state.date));
@@ -95,8 +119,12 @@ export function renderProjectState(state) {
     `- Carpeta: ${state.root}`, `- Git: ${git}`, `- Ejecutor: ${executor}`,
     `- Instrucciones: AGENTS.md ${esBlock(state.instructions.agents)}; CLAUDE.md ${esBlock(state.instructions.claude)}`,
     ...(state.instructions.executorNotice ? [`- Instrucciones del ejecutor: ${state.instructions.executorNotice}`] : []),
-    `- Ejecuciones: ${runs}`, '', '## Últimas ejecuciones', '',
+    `- Ejecuciones: ${runs}`, '',
   ];
+  if (state.openaiAccounts?.length) {
+    lines.push('## Cuentas de OpenAI', '', ...state.openaiAccounts.map((cuenta) => `- ${cuenta.label}: ${cuenta.text}`), '');
+  }
+  lines.push('## Últimas ejecuciones', '');
   if (state.runs.recent.length) {
     lines.push('| ID | Estado | Intentos | Objetivo |', '|---|---|---:|---|');
     for (const run of state.runs.recent) lines.push(`| ${run.id} | ${run.status} | ${run.attempts} | ${run.objective.replaceAll('|', '\\|')} |`);

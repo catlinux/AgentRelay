@@ -62,7 +62,9 @@ Hecho así: textos reales de Codex (sacados de su binario) e «Invalid credentia
 - Terminado: `npm test` en verde con tests de los dos textos de error.
 - CHANGELOG (Corregido): una credencial caducada ya no bloquea la tarea si hay otra cuenta.
 
-### Paso 4 — Bloque de cuentas en `status` · [ ]
+### Paso 4 — Bloque de cuentas en `status` · [x] (2026-11-26, ejecución 20261126-202943-ae4f)
+
+Hecho así: `textoEstadoCuenta(cuenta)` exportada en `src/project-state.js` (el paso 5 la reutiliza) y campo `openaiAccounts` también en `status --json`. «Codex configurado» = ejecutor `codex`, enrutado `auto` o dos o más cuentas de ChatGPT.
 - Ejecutor: AgentRelay, esfuerzo bajo.
 - Archivos: `src/project-state.js`, test.
 - Contenido: solo registro guardado (`estadoCuentas('openai')`), sin consultas en directo. Formato `dd-mm-aaaa hh:mm`, hora local:
