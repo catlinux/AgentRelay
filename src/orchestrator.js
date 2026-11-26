@@ -28,12 +28,12 @@ import { isInstalled } from './executors/catalog.js';
 import { alternativesHint } from './alternatives.js';
 import { checkExecutorModel } from './executor-check.js';
 import { agentrelayHome } from './config.js';
-import { isAvailable as quotaAvailable, markQuotaAvailable, markQuotaExhausted } from './quota-state.js';
+import { getQuotaState, isAvailable as quotaAvailable, markQuotaAvailable, markQuotaExhausted } from './quota-state.js';
 import { registrarGasto } from './gasto.js';
 import { executorFor, pickEntry, routeEntries } from './router.js';
 import { hasApiProfile } from './executors/codex.js';
-import { entornoCuenta, quotaIdCuenta } from './cuentas.js';
-import { prepararCuenta, rotarCuenta } from './identidades.js';
+import { entornoCuenta, listarCuentas, quotaIdCuenta } from './cuentas.js';
+import { invalidarCuenta, prepararCuenta, rotarCuenta } from './identidades.js';
 
 export const DECISIONS = ['accept', 'fix', 'escalate', 'reject'];
 const FINAL_STATUSES = ['accepted', 'rejected'];
@@ -256,6 +256,35 @@ async function continueCycle(ctx, result) {
           continue;
         }
       }
+      // Sesión caducada o clave revocada: se inutiliza esa cuenta y, si hay otra, se sigue con ella.
+      // Solo el error del intento (no la salida suelta del log) decide que la cuenta sea la culpable.
+      let aviso = null;
+      if (errorKind === 'credentials' && classifyExecutorError(result.error) === 'credentials' && result.billing !== 'api') {
+        const executor = { ...currentExecutor(state), account: state.attempts.at(-1)?.accountId };
+        aviso = await (cuentaHooks.invalidar ?? invalidarCuenta)(executor);
+        if (aviso) {
+          (state.accountWarnings ??= []).push({
+            at: new Date().toISOString(),
+            proveedor: aviso.proveedor,
+            label: aviso.label,
+            motivo: aviso.motivo,
+            accion: aviso.accion,
+          });
+          saveState(ctx.root, state);
+          ctx.emit({
+            type: 'account_invalid', proveedor: aviso.proveedor, label: aviso.label, motivo: aviso.motivo, accion: aviso.accion,
+          });
+          if (aviso.cambio) {
+            const change = { at: new Date().toISOString(), ...aviso.cambio };
+            (state.accountSwitches ??= []).push(change);
+            if (state.route) state.route.strikes = 0;
+            saveState(ctx.root, state);
+            ctx.emit({ type: 'account_switch', ...change });
+            result = await attempt(ctx, 'fix', { feedback: SWITCH_FEEDBACK, check });
+            continue;
+          }
+        }
+      }
       if (errorKind && state.route && await switchRoute(ctx, result, errorKind)) {
         result = await attempt(ctx, 'fix', { feedback: SWITCH_FEEDBACK, check });
         continue;
@@ -268,6 +297,7 @@ async function continueCycle(ctx, result) {
             : errorKind === 'transient'
               ? 'el proveedor ha fallado varias veces seguidas (conexión o saturación): vuelve a intentarlo más tarde o elige otra IA.'
               : 'problema de cuota o saldo del ejecutor: revisa el saldo o plan del proveedor o elige otro ejecutor.';
+        if (errorKind === 'credentials' && aviso) reason += `\n${aviso.label}: ${aviso.motivo} → ${aviso.accion}`;
         if (state.route) reason += `\n${routeStoppedMessage(state.route)}`;
         if (errorKind === 'quota' && !state.route) {
           if (ctx.config.executor.type === 'opencode' && ctx.config.executor.model) {
@@ -358,8 +388,8 @@ const routeQuotaAvailable = (quotaId) => quotaAvailable(quotaId, new Date(), { h
 // Solo para tests: sustituyen la lista de entradas y la comprobación de instalación/sesión,
 // que dependen de los ejecutores reales de la máquina.
 export const routerHooks = { entries: null, usable: null, sleep: null };
-// Solo para tests: sustituyen la activación y la rotación de cuentas de OpenCode, que llaman a la CLI real.
-export const cuentaHooks = { preparar: null, rotar: null };
+// Solo para tests: sustituyen la activación, la rotación y la invalidación de cuentas, que llaman a la CLI real.
+export const cuentaHooks = { preparar: null, rotar: null, invalidar: null };
 const usableEntry = (entry, base) => (routerHooks.usable ?? entryUsable)(entry, base);
 
 /**
@@ -398,6 +428,20 @@ async function switchRoute(ctx, result, errorKind) {
   return entry;
 }
 
+/** Sesión válida en alguna cuenta de ChatGPT: basta una que no esté marcada como credencial inválida. */
+async function sesionDeAlgunaCuenta(adapter, executor, cuentas) {
+  let ultima = null;
+  for (const nombre of cuentas) {
+    if (getQuotaState(quotaIdCuenta('luna', nombre)).state === 'credential') continue;
+    ultima = await adapter.authStatus(executor, { env: entornoCuenta('luna', nombre) });
+    if (ultima.ok) return ultima;
+  }
+  return ultima ?? {
+    ok: false,
+    message: 'ninguna de sus cuentas tiene una sesión válida: vuelve a iniciar sesión con "agentrelay cuenta".',
+  };
+}
+
 /** Comprueba que una entrada de la ruta se puede usar: instalada, con sesión y con el modelo disponible. */
 async function entryUsable(entry, base) {
   const executor = executorFor(entry, base);
@@ -406,13 +450,29 @@ async function entryUsable(entry, base) {
   if (entry.type === 'codex' && entry.api) {
     if (!hasApiProfile()) return { ok: false, reason: 'sin clave de API (agentrelay login --api)' };
   } else if (adapter.authStatus) {
-    // Con varias cuentas de ChatGPT se comprueba la sesión de la primera con cuota, que es la que se usará.
-    const cuentaLibre = entry.cuentas?.find((nombre) => routeQuotaAvailable(quotaIdCuenta('luna', nombre)));
-    const auth = await adapter.authStatus(executor, cuentaLibre ? { env: entornoCuenta('luna', cuentaLibre) } : undefined);
-    if (!auth.ok) return { ok: false, reason: 'sin sesión' };
-    // Con una clave de API, Codex factura por uso: no es la cuota gratuita de ChatGPT.
-    if (entry.type === 'codex' && !entry.paid && /api key/i.test(auth.message || '')) {
-      return { ok: false, reason: 'Codex usa una clave de API, no la cuenta de ChatGPT' };
+    if (entry.type === 'codex' && entry.cuentas?.length >= 2) {
+      // Con varias cuentas de ChatGPT basta una con sesión y cuota: la que se usará.
+      let motivo = 'sin sesión';
+      for (const nombre of entry.cuentas) {
+        if (!routeQuotaAvailable(quotaIdCuenta('luna', nombre))) continue;
+        const auth = await adapter.authStatus(executor, { env: entornoCuenta('luna', nombre) });
+        if (!auth.ok) continue;
+        // Con una clave de API, Codex factura por uso: no es la cuota gratuita de ChatGPT.
+        if (entry.type === 'codex' && !entry.paid && /api key/i.test(auth.message || '')) {
+          motivo = 'Codex usa una clave de API, no la cuenta de ChatGPT';
+          continue;
+        }
+        motivo = null;
+        break;
+      }
+      if (motivo) return { ok: false, reason: motivo };
+    } else {
+      const auth = await adapter.authStatus(executor);
+      if (!auth.ok) return { ok: false, reason: 'sin sesión' };
+      // Con una clave de API, Codex factura por uso: no es la cuota gratuita de ChatGPT.
+      if (entry.type === 'codex' && !entry.paid && /api key/i.test(auth.message || '')) {
+        return { ok: false, reason: 'Codex usa una clave de API, no la cuenta de ChatGPT' };
+      }
     }
   }
   try {
@@ -492,7 +552,11 @@ async function preflight(config) {
     throw new Error(`El ejecutor ${config.executor.type} no está disponible (${error.message}). Ejecuta "agentrelay doctor".`);
   }
   if (adapter.authStatus) {
-    const auth = await adapter.authStatus(config.executor);
+    const cuentas = config.executor.type === 'codex' ? listarCuentas('luna') : [];
+    // Con varias cuentas de ChatGPT no bloquea que la activa no tenga sesión: vale cualquier otra.
+    const auth = cuentas.length >= 2
+      ? await sesionDeAlgunaCuenta(adapter, config.executor, cuentas)
+      : await adapter.authStatus(config.executor);
     if (!auth.ok) throw new Error(`El ejecutor ${config.executor.type} no tiene sesión iniciada. ${auth.message}`);
   }
   const modelCheck = await checkExecutorModel(config.executor);

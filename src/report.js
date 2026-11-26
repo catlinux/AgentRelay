@@ -58,6 +58,28 @@ function routeSection(route, attempts) {
   return `## Enrutado\n\n${switches}${retries}\n\nEntradas descartadas al elegir:\n${skipped.length ? skipped.join('\n') : '_(ninguna)_'}${paid}`;
 }
 
+function fmtClock(value) {
+  const at = new Date(value);
+  return Number.isFinite(at.getTime())
+    ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
+    : '--:--';
+}
+
+/** Avisos y cambios de cuenta, con el mismo texto que muestra `agentrelay watch`. */
+function cuentasSection(state) {
+  const lines = [
+    ...(state.accountSwitches ?? []).map((cambio) => ({
+      at: cambio.at,
+      text: `⇄ Cambio de cuenta: ${cambio.from} → ${cambio.to} (${cambio.reason === 'credentials' ? 'sesión o clave no válida' : 'cuota agotada'})`,
+    })),
+    ...(state.accountWarnings ?? []).map((aviso) => ({
+      at: aviso.at,
+      text: `⚠ ${aviso.label}: ${aviso.motivo} → ${aviso.accion}`,
+    })),
+  ].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
+  return `## Cuentas\n\n${lines.map(({ at, text }) => `- ${fmtClock(at)} ${text}`).join('\n')}`;
+}
+
 function validationsSection(check) {
   if (!check) return '_(sin validar)_';
   if (!check.validations.length) return '_No hay comandos de validación configurados._';
@@ -144,7 +166,7 @@ ${task.references?.length ? `\n**Guías de referencia:** ${task.references.map((
 - Ejecutor: ${state.route ? `enrutado automático · empezó con ${state.route.first} · ahora ${state.route.current?.key ?? '-'}` : `${executor.type} · ${[executor.provider, executor.model].filter(Boolean).join('/') || 'modelo por defecto del ejecutor'}`}
 - Self-review: ${selfReviewLine(state)}
 
-${state.route ? `${routeSection(state.route, state.attempts)}\n\n` : ''}## Intentos
+${state.route ? `${routeSection(state.route, state.attempts)}\n\n` : ''}${state.accountSwitches?.length || state.accountWarnings?.length ? `${cuentasSection(state)}\n\n` : ''}## Intentos
 
 ${attemptsTable(state.attempts)}
 

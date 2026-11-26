@@ -13,6 +13,7 @@ import {
   clearCredentialInvalid, getQuotaState, lastQuotaEvent, loadQuota, markCredentialInvalid, markQuotaExhausted,
 } from '../src/quota-state.js';
 import { normalizeTask } from '../src/task.js';
+import { runDir } from '../src/store.js';
 import { baseTask, FAKE_CODEX, makeRepo, testConfig } from './helpers.js';
 
 const ENV_KEYS = ['AGENTRELAY_HOME', 'CODEX_HOME', 'FAKE_CODEX_LOG', 'FAKE_CODEX_QUOTA_UNLESS_HOME', 'FAKE_CODEX_QUOTA_MESSAGE', 'FAKE_CODEX_LOGGED_IN'];
@@ -233,6 +234,62 @@ test('enrutado: la entrada con varias cuentas vale mientras alguna tenga cuota',
   const ninguna = await pickEntry([entry], { isAvailable: () => false });
   assert.equal(ninguna.entry, null);
   assert.deepEqual(ninguna.skipped, [{ key: entry.key, reason: 'cuota agotada' }]);
+});
+
+test('orquestador: la cuenta activa sin sesión no bloquea si otra cuenta la tiene', async () => {
+  const ctx = contexto();
+  const repo = makeRepo();
+  try {
+    delete process.env.FAKE_CODEX_LOGGED_IN;
+    // Codex simulado: con auth.json en su carpeta, `login status` da la sesión por buena.
+    writeFileSync(path.join(ctx.dir[2], 'auth.json'), JSON.stringify({ fake: true }));
+    const state = await startRun({
+      root: repo.dir,
+      task: normalizeTask(baseTask({ validation: [] })),
+      config: testConfig({ executor: ctx.executor }),
+    });
+    assert.notEqual(state.status, 'failed');
+    assert.equal(state.attempts[0].account, 'OpenAI 1');
+  } finally {
+    repo.cleanup();
+    ctx.cleanup();
+  }
+});
+
+test('orquestador: una sesión caducada marca la cuenta y la tarea sigue con la siguiente', async () => {
+  const ctx = contexto();
+  const repo = makeRepo();
+  try {
+    process.env.FAKE_CODEX_QUOTA_UNLESS_HOME = ctx.dir[2];
+    process.env.FAKE_CODEX_QUOTA_MESSAGE = 'Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again.';
+    process.env.FAKE_CODEX_LOGGED_IN = '1';
+    const state = await startRun({
+      root: repo.dir,
+      task: normalizeTask(baseTask({ validation: [] })),
+      config: testConfig({ executor: ctx.executor }),
+    });
+    assert.notEqual(state.status, 'failed');
+    assert.deepEqual(state.attempts.map((a) => a.account), ['OpenAI 1', 'OpenAI 2']);
+    assert.equal(state.attempts[1].ok, true);
+    assert.equal(state.retriesUsed, 0);
+    const now = new Date();
+    assert.equal(getQuotaState(ID[1], { home: ctx.home, now }).state, 'credential');
+    const eventos = readEvents(repo.dir, state.id);
+    assert.deepEqual(
+      eventos.filter((event) => event.type === 'account_invalid').map(({ label, motivo, accion }) => [label, motivo, accion]),
+      [['OpenAI 1', 'sesión caducada', 'agentrelay cuenta 1']],
+    );
+    assert.deepEqual(
+      eventos.filter((event) => event.type === 'account_switch').map(({ from, to, reason }) => [from, to, reason]),
+      [['OpenAI 1', 'OpenAI 2', 'credentials']],
+    );
+    const informe = readFileSync(path.join(runDir(repo.dir, state.id), 'report.md'), 'utf8');
+    assert.match(informe, /## Cuentas/);
+    assert.match(informe, /OpenAI 1: sesión caducada → agentrelay cuenta 1/);
+  } finally {
+    repo.cleanup();
+    ctx.cleanup();
+  }
 });
 
 test('orquestador: agotadas la 1 y la 2, la tarea sigue con la 3 sin gastar reintentos', async () => {

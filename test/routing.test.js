@@ -31,6 +31,7 @@ afterEach(() => {
   routerHooks.sleep = null;
   cuentaHooks.preparar = null;
   cuentaHooks.rotar = null;
+  cuentaHooks.invalidar = null;
 });
 
 async function withRun({ entries, plan, routing = {}, task = {}, beforeStart, mode = 'auto', onEntries } = {}, check) {
@@ -64,6 +65,7 @@ async function withRun({ entries, plan, routing = {}, task = {}, beforeStart, mo
     routerHooks.sleep = null;
     cuentaHooks.preparar = null;
     cuentaHooks.rotar = null;
+    cuentaHooks.invalidar = null;
     for (const name of envNames) {
       if (previousEnv[name] === undefined) delete process.env[name];
       else process.env[name] = previousEnv[name];
@@ -380,5 +382,85 @@ test('un límite de velocidad (429) no intenta rotar la cuenta de OpenCode', asy
     assert.deepEqual(state.attempts.map((attempt) => attempt.model.id), ['fake/free-a', 'fake/free-a', 'fake/free-b']);
     assert.equal(events.filter((event) => event.type === 'route_switch').length, 1);
     assert.deepEqual(events.filter((event) => event.type === 'account_switch'), []);
+  });
+});
+
+test('un fallo de credenciales con cambio de cuenta repite el intento con el mismo modelo sin cambiar de ruta', async () => {
+  const paid = routeEntry('fake/paid-a', true);
+  let invalidaciones = 0;
+  let recibido = null;
+  await withRun({
+    entries: [paid],
+    plan: {
+      byModel: {
+        'fake/paid-a': { implement: { error: '401 unauthorized', exitCode: 1, report: null }, fix: GOOD },
+      },
+    },
+    beforeStart: () => {
+      cuentaHooks.preparar = async () => null;
+      cuentaHooks.invalidar = async (executor) => {
+        invalidaciones += 1;
+        recibido = executor;
+        return {
+          proveedor: 'opencode',
+          label: 'Cuenta 1',
+          motivo: 'clave no válida',
+          accion: 'opencode auth login',
+          cambio: { proveedor: 'opencode', from: 'Cuenta 1', to: 'Cuenta 2', total: 2, reason: 'credentials' },
+        };
+      };
+    },
+  }, ({ state, repo, events }) => {
+    assert.equal(state.status, 'awaiting_review');
+    assert.equal(invalidaciones, 1);
+    assert.equal(recibido.type, 'opencode');
+    assert.deepEqual(state.attempts.map((attempt) => attempt.model.id), ['fake/paid-a', 'fake/paid-a']);
+    assert.equal(repo.calls()[1].model, 'fake/paid-a');
+    assert.deepEqual(state.route.switches, []);
+    assert.equal(state.route.strikes, 0);
+    assert.equal(state.accountSwitches.length, 1);
+    assert.equal(state.accountSwitches[0].reason, 'credentials');
+    assert.deepEqual(state.accountWarnings.map((aviso) => aviso.label), ['Cuenta 1']);
+    const [cambio] = events.filter((event) => event.type === 'account_switch');
+    assert.deepEqual(
+      { from: cambio.from, to: cambio.to, reason: cambio.reason },
+      { from: 'Cuenta 1', to: 'Cuenta 2', reason: 'credentials' },
+    );
+    assert.deepEqual(
+      events.filter((event) => event.type === 'account_invalid').map(({ label, motivo }) => [label, motivo]),
+      [['Cuenta 1', 'clave no válida']],
+    );
+  });
+});
+
+test('un aviso de credenciales sin otra cuenta deja que el enrutado cambie de modelo', async () => {
+  const paid = routeEntry('fake/paid-a', true);
+  const free = routeEntry('fake/free-b');
+  let invalidaciones = 0;
+  await withRun({
+    entries: [paid, free],
+    plan: {
+      byModel: {
+        'fake/paid-a': { implement: { error: '401 unauthorized', exitCode: 1, report: null } },
+        'fake/free-b': { fix: GOOD },
+      },
+    },
+    beforeStart: () => {
+      cuentaHooks.preparar = async () => null;
+      cuentaHooks.invalidar = async () => {
+        invalidaciones += 1;
+        return { proveedor: 'opencode', label: 'Cuenta 1', motivo: 'clave no válida', accion: 'opencode auth login', cambio: null };
+      };
+    },
+  }, ({ state, events }) => {
+    assert.equal(state.status, 'awaiting_review');
+    assert.equal(invalidaciones, 1);
+    assert.deepEqual(state.attempts.map((attempt) => attempt.model.id), ['fake/paid-a', 'fake/free-b']);
+    assert.equal(state.route.switches.length, 1);
+    assert.equal(state.route.switches[0].to, free.key);
+    assert.equal(state.accountSwitches, undefined);
+    assert.deepEqual(state.accountWarnings.map((aviso) => [aviso.label, aviso.motivo]), [['Cuenta 1', 'clave no válida']]);
+    assert.deepEqual(events.filter((event) => event.type === 'account_switch'), []);
+    assert.equal(events.filter((event) => event.type === 'account_invalid').length, 1);
   });
 });

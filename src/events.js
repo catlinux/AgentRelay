@@ -210,6 +210,12 @@ export function formatEvent(event, startedAtMs, options = {}) {
       ].filter(Boolean);
       return fmt(`⇄ Cambio de ejecutor: ${event.from} → ${event.to} (${event.reason})${details.length ? ` · ${details.join(' · ')}` : ''}`, { tone: '33' });
     }
+    case 'account_switch': {
+      const motivo = event.reason === 'credentials' ? 'sesión o clave no válida' : 'cuota agotada';
+      return fmt(`⇄ Cambio de cuenta: ${event.from} → ${event.to} (${motivo})`, { tone: '33' });
+    }
+    case 'account_invalid':
+      return fmt(`⚠ ${event.label}: ${event.motivo} → ${event.accion}`, { tone: '33' });
     case 'self_review_start': return fmt('▶ Self-review del ejecutor', { tone: '1;36' });
     case 'self_review_skipped': return fmt(`  · self-review separada omitida: ${event.reason}`);
     case 'status': {
