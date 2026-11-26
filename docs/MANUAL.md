@@ -120,6 +120,10 @@ OpenAI 2: Sesión caducada → agentrelay cuenta openai 2
 
 `status` solo muestra el bloque si Codex está configurado (ejecutor `codex`, enrutado `auto` o dos o más cuentas).
 
+**Resumen diario:** la primera tarea que se delega cada día en un equipo (`agentrelay run`) muestra el estado de todas las cuentas al empezar y al terminar, y pide al orquestador que te lo enseñe. Consulta en directo (sin gastar cuota) las que no constan como agotadas o caducadas, y guarda la fecha de las que el servidor dé por agotadas.
+
+**Consultarlo cuando quieras:** `agentrelay cuenta` (en Windows, `agentrelay.cmd cuenta`) pregunta en directo por todas y muestra correo, cuota y renovación. Si pregunta en cuál iniciar sesión, pulsa Enter para salir.
+
 **Sesión caducada o revocada:** con dos o más cuentas se marca (no caduca sola), se avisa en `watch` y en el informe y se pasa a otra. Con una sola cuenta se avisa y todo sigue como antes. Volver a iniciar sesión (`agentrelay cuenta openai <n>` o `agentrelay login`) borra la marca.
 
 Con una sola cuenta todo funciona como antes. Con cuentas reales se ha comprobado que una cuenta agotada se salta y la tarea gasta de la siguiente; el cambio en plena tarea todavía no.

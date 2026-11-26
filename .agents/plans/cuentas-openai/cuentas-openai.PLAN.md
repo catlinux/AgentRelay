@@ -94,6 +94,10 @@ Hecho así: `docs/MANUAL.md` delegado; en `docs/COMANDOS.md` las secciones `orde
 - Incluir: cómo añadir cuentas, qué significa cada estado y el resumen de condiciones de OpenAI (sección siguiente) como información, no como consejo legal.
 - Al final (sesión): quitar el punto de `TODO.md` y completar `CHANGELOG.md`.
 
+### Paso 7 — Resumen en la primera tarea del día · [x] (2026-11-26, ejecución 20261126-221729-2d3f, terminada por el orquestador)
+
+Pedido por el usuario al cerrar: `src/resumen-cuentas.js` desde `cmdRun`, una vez por día y equipo (`~/.agentrelay/resumen-cuentas.json`). Consulta por terminal: `agentrelay cuenta`. **Plan cerrado**; lo pendiente de probar está en `TODO.md`.
+
 ## Condiciones de OpenAI (leídas el 2026-11-26)
 
 - Prohibido: compartir credenciales; «circumventing any rate limits or restrictions» (Terms of Use, EU, 16-01-2026); en la API, «configure the Services to avoid Usage Limits» (Services Agreement 3.3(i)).

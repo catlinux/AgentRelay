@@ -25,7 +25,7 @@ const COMMANDS = {
   run: {
     summary: 'Delega una tarea a un agente ejecutor.',
     usage: ['agentrelay run <tarea.json | ->'],
-    description: 'Lee una tarea JSON de un archivo o de la entrada estándar si indicas -. La tarea puede incluir los campos opcionales effort y model para fijar el esfuerzo y el modelo de esa ejecución. En Windows, guarda el JSON en un archivo temporal fuera del repositorio y pasa su ruta.',
+    description: 'Lee una tarea JSON de un archivo o de la entrada estándar si indicas -. La tarea puede incluir los campos opcionales effort y model para fijar el esfuerzo y el modelo de esa ejecución. En Windows, guarda el JSON en un archivo temporal fuera del repositorio y pasa su ruta. La primera ejecución de cada día muestra además, al empezar y al terminar, el estado de las cuentas de ChatGPT (con --json, por la salida de errores).',
     options: [
       ['--self-review <modo>', 'Fuerza el modo de revisión propia de la tarea.'],
       ['--allow-dirty', 'Permite delegar aunque haya cambios sin confirmar.'],

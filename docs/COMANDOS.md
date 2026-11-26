@@ -443,7 +443,7 @@ Delega una tarea a un agente ejecutor. En el chat de Claude Code: `/ar:run`.
 agentrelay run <tarea.json | ->
 ```
 
-Lee una tarea JSON de un archivo o de la entrada estándar si indicas -. La tarea puede incluir los campos opcionales effort y model para fijar el esfuerzo y el modelo de esa ejecución. En Windows, guarda el JSON en un archivo temporal fuera del repositorio y pasa su ruta.
+Lee una tarea JSON de un archivo o de la entrada estándar si indicas -. La tarea puede incluir los campos opcionales effort y model para fijar el esfuerzo y el modelo de esa ejecución. En Windows, guarda el JSON en un archivo temporal fuera del repositorio y pasa su ruta. La primera ejecución de cada día muestra además, al empezar y al terminar, el estado de las cuentas de ChatGPT (con --json, por la salida de errores).
 
 | Opción | Qué hace |
 |---|---|
