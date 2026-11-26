@@ -46,6 +46,7 @@ import { commandNames, renderCommandHelp } from './help.js';
 import { commandParts as opencodeCommandParts } from './executors/opencode.js';
 import { apiProfileDir, commandParts as codexCommandParts, hasApiProfile } from './executors/codex.js';
 import { maskSecrets } from './executors/common.js';
+import { resumenCuentas } from './resumen-cuentas.js';
 
 const HELP = `AgentRelay ${VERSION} — delega tareas de desarrollo a un agente ejecutor y devuelve el resultado validado.
 
@@ -235,6 +236,15 @@ async function cmdRun(positionals, values) {
   const root = await resolveRoot(values);
   const { config, warnings = [] } = loadConfig({ cwd: root, configPath: values.config });
   for (const warning of warnings) process.stderr.write(`[aviso] ${warning}\n`);
+  let resumen = null;
+  try {
+    resumen = await resumenCuentas({ config });
+  } catch { /* El resumen auxiliar nunca afecta a la ejecución. */ }
+  // Con --json la salida estándar debe seguir siendo JSON.
+  const mostrarResumen = () => {
+    if (resumen) (values.json ? process.stderr : process.stdout).write(`${resumen.join('\n')}\n`);
+  };
+  mostrarResumen();
   const onEvent = eventPrinter(values, root);
   const state = await startRun({ root, task, config, allowDirty: values['allow-dirty'], onEvent });
   const lastAttempt = state.attempts[state.attempts.length - 1];
@@ -251,7 +261,10 @@ async function cmdRun(positionals, values) {
     const { sources } = loadConfig({ cwd: root, configPath: values.config });
     process.stdout.write(`Archivos de configuración leídos: ${sources.length ? sources.join(', ') : 'ninguno'}\n`);
   }
-  return printResult(state, root, values.json, values);
+  const result = printResult(state, root, values.json, values);
+  // Repetido al final: en una salida larga el primero se pierde.
+  mostrarResumen();
+  return result;
 }
 
 async function cmdHook() {
