@@ -13,10 +13,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { runInteractive, runProcess } from '../proc.js';
-import { classifyExecutorError, clip, extractAgentReport, firstLine, instructionFor, makeLineHandler, maskSecrets, parseQuotaReset, relativize, tail } from './common.js';
+import { classifyExecutorError, clip, extractAgentReport, firstLine, instructionFor, makeLineHandler, maskSecrets, relativize, tail } from './common.js';
 import { agentrelayHome } from '../config.js';
-import { isExhausted, loadQuota, markQuotaAvailable, markQuotaExhausted } from '../quota-state.js';
-import { entornoCuenta, quotaIdCuenta } from '../cuentas.js';
+import { fechaDeRenovacion, isExhausted, loadQuota, markQuotaAvailable, markQuotaExhausted } from '../quota-state.js';
+import { cuentaActiva, entornoCuenta, hayOtraCuentaConCuota, quotaIdCuenta } from '../cuentas.js';
 
 export const name = 'codex';
 
@@ -252,9 +252,10 @@ export async function run({ executor, cwd, promptFile, onActivity }) {
   const timeoutMs = executor.timeoutSeconds ? executor.timeoutSeconds * 1000 : undefined;
 
   const apiEnabled = executor.apiFallback !== false && hasApiProfile();
-  // Cuenta de ChatGPT activa (agentrelay cuenta luna): cada una tiene su carpeta y su cuota.
-  const freeQuotaId = quotaIdCuenta('luna');
-  const accountEnv = entornoCuenta('luna');
+  // Cuenta de ChatGPT: la que elige el orquestador (executor.account) o, si no elige, la activa. Cada una tiene su carpeta y su cuota.
+  const cuenta = executor.account ?? cuentaActiva('luna');
+  const freeQuotaId = quotaIdCuenta('luna', cuenta);
+  const accountEnv = entornoCuenta('luna', cuenta);
   let quotaExhausted = false;
   if (apiEnabled) {
     try {
@@ -327,22 +328,15 @@ export async function run({ executor, cwd, promptFile, onActivity }) {
     return result;
   }
   if (!apiEnabled || classifyExecutorError(`${result.error ?? ''} ${result.rawError ?? ''}`) !== 'quota') return result;
+  // Mientras quede otra cuenta de ChatGPT con cuota, el orquestador rota a ella (y marca esta): la API espera.
+  if (hayOtraCuentaConCuota('luna', cuenta, { home: agentrelayHome() })) return result;
 
   const now = new Date();
   const errorText = `${result.error ?? ''} ${result.rawError ?? ''}`;
-  const reset = parseQuotaReset(errorText, now);
-  const delayMs = reset
-    ? Math.min(14 * 24 * 60 * 60 * 1000, Math.max(60 * 1000, reset.getTime() - now.getTime() + 60 * 1000))
-    : 10 * 60 * 1000;
-  const until = new Date(now.getTime() + delayMs);
+  let until = new Date(now.getTime() + 10 * 60 * 1000);
   try {
-    markQuotaExhausted(freeQuotaId, {
-      home: agentrelayHome(),
-      now,
-      errorText,
-      reason: 'cuota gratuita de ChatGPT agotada',
-      unknownDelayMs: 10 * 60 * 1000,
-    });
+    const record = await marcarCuentaAgotada(executor, cuenta, errorText, { now, unknownDelayMs: 10 * 60 * 1000 });
+    until = new Date(record.until);
   } catch {
     // Un fallo al guardar el límite no debe impedir el intento con la API.
   }
@@ -459,5 +453,23 @@ export async function readRateLimits(executor, { timeoutMs = 20_000, spawnImpl =
     });
     child.stdin.on('error', () => {});
     child.stdin.write(`${JSON.stringify({ id: 0, method: 'initialize', params: { clientInfo: { name: 'agentrelay', version: '1' } } })}\n`);
+  });
+}
+
+/**
+ * Marca agotada la cuota gratuita de una cuenta de ChatGPT. La fecha de recuperación se pide antes al servidor
+ * de Codex (no gasta cuota): es la única fuente fiable. Si no responde, se usa la del texto del error y, si
+ * tampoco la trae, una espera estimada (quota-state distingue las tres con `fuente`).
+ */
+export async function marcarCuentaAgotada(executor, cuenta, errorText, {
+  home = agentrelayHome(), now = new Date(), leer = readRateLimits, unknownDelayMs,
+} = {}) {
+  let resetAt;
+  try {
+    const res = await leer(executor, { env: entornoCuenta('luna', cuenta, home), timeoutMs: 10_000 });
+    if (res.ok) resetAt = fechaDeRenovacion(res.windows, now) ?? undefined;
+  } catch { /* Sin respuesta del servidor: se sigue con el texto del error. */ }
+  return markQuotaExhausted(quotaIdCuenta('luna', cuenta), {
+    home, now, errorText, resetAt, unknownDelayMs, reason: 'cuota gratuita de ChatGPT agotada',
   });
 }

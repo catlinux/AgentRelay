@@ -1,0 +1,212 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { carpetaCuenta, crearCuenta, quotaIdCuenta } from '../src/cuentas.js';
+import { run } from '../src/executors/codex.js';
+import { readEvents } from '../src/events.js';
+import { prepararCuenta, rotarCuenta } from '../src/identidades.js';
+import { startRun } from '../src/orchestrator.js';
+import { pickEntry } from '../src/router.js';
+import { getQuotaState, lastQuotaEvent, loadQuota, markQuotaExhausted } from '../src/quota-state.js';
+import { normalizeTask } from '../src/task.js';
+import { baseTask, FAKE_CODEX, makeRepo, testConfig } from './helpers.js';
+
+const ENV_KEYS = ['AGENTRELAY_HOME', 'CODEX_HOME', 'FAKE_CODEX_LOG', 'FAKE_CODEX_QUOTA_UNLESS_HOME', 'FAKE_CODEX_QUOTA_MESSAGE', 'FAKE_CODEX_LOGGED_IN'];
+const ID = { 1: quotaIdCuenta('luna', 'principal'), 2: quotaIdCuenta('luna', 'cuenta-2'), 3: quotaIdCuenta('luna', 'cuenta-3') };
+
+/** Home temporal con `cuentas` cuentas de ChatGPT (principal en CODEX_HOME y cuenta-2, cuenta-3 en AgentRelay). */
+function contexto({ cuentas = 3 } = {}) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'agentrelay-cuentas-openai-'));
+  const previous = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
+  const home = path.join(root, 'home');
+  const principal = path.join(root, 'codex-principal');
+  const log = path.join(root, 'codex.log');
+  mkdirSync(principal, { recursive: true });
+  writeFileSync(log, '');
+  process.env.AGENTRELAY_HOME = home;
+  process.env.CODEX_HOME = principal;
+  process.env.FAKE_CODEX_LOG = log;
+  delete process.env.FAKE_CODEX_QUOTA_UNLESS_HOME;
+  delete process.env.FAKE_CODEX_QUOTA_MESSAGE;
+  for (let n = 2; n <= cuentas; n += 1) crearCuenta('luna', `cuenta-${n}`, home);
+  const dir = { 1: principal, 2: carpetaCuenta('luna', 'cuenta-2', home), 3: carpetaCuenta('luna', 'cuenta-3', home) };
+  return {
+    root,
+    home,
+    dir,
+    executor: { type: 'codex', command: [process.execPath, FAKE_CODEX], model: 'gpt-6-luna', timeoutSeconds: 10 },
+    calls: () => readFileSync(log, 'utf8').trim().split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line)),
+    cleanup: () => {
+      for (const key of ENV_KEYS) {
+        if (previous[key] === undefined) delete process.env[key];
+        else process.env[key] = previous[key];
+      }
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
+
+const ventana = (usedPercent, resetAt) => ({ usedPercent, windowMinutes: 300, resetAt: resetAt?.toISOString() ?? null });
+/** Lector de cuota simulado: responde según el CODEX_HOME de la cuenta y cuenta las llamadas. */
+function lector(ctx, porCuenta) {
+  const llamadas = [];
+  const leer = async (_executor, { env }) => {
+    const n = Object.keys(ctx.dir).find((k) => path.resolve(ctx.dir[k]) === path.resolve(env.CODEX_HOME ?? ctx.dir[1]));
+    llamadas.push(Number(n));
+    return porCuenta[n] ?? { ok: false, message: 'sin respuesta' };
+  };
+  return { leer, llamadas };
+}
+
+test('cuentas OpenAI: sin registros se usa la primera (OpenAI 1)', async () => {
+  const ctx = contexto();
+  try {
+    const cuenta = await prepararCuenta(ctx.executor, { home: ctx.home });
+    assert.deepEqual(
+      { proveedor: cuenta.proveedor, id: cuenta.id, label: cuenta.label, total: cuenta.total },
+      { proveedor: 'openai', id: 'principal', label: 'OpenAI 1', total: 3 },
+    );
+  } finally { ctx.cleanup(); }
+});
+
+test('cuentas OpenAI: una cuenta agotada no se consulta ni se usa antes de su fecha', async () => {
+  const ctx = contexto();
+  try {
+    const now = new Date();
+    markQuotaExhausted(ID[1], { home: ctx.home, now, resetAt: new Date(now.getTime() + 5 * 86_400_000) });
+    const { leer, llamadas } = lector(ctx, {});
+    const cuenta = await prepararCuenta(ctx.executor, { home: ctx.home, now, leer });
+    assert.equal(cuenta.label, 'OpenAI 2');
+    assert.deepEqual(llamadas, []);
+  } finally { ctx.cleanup(); }
+});
+
+test('cuentas OpenAI: vencida la fecha, se confirma con el servidor; si sigue agotada se guarda la nueva fecha', async () => {
+  const ctx = contexto();
+  try {
+    const now = new Date();
+    markQuotaExhausted(ID[1], { home: ctx.home, now: new Date(now.getTime() - 3_600_000), unknownDelayMs: 60_000 });
+    const nueva = new Date(now.getTime() + 2 * 86_400_000);
+    const { leer, llamadas } = lector(ctx, { 1: { ok: true, windows: [ventana(100, nueva)] } });
+    const cuenta = await prepararCuenta(ctx.executor, { home: ctx.home, now, leer });
+    assert.equal(cuenta.label, 'OpenAI 2');
+    assert.deepEqual(llamadas, [1]);
+    const estado = getQuotaState(ID[1], { home: ctx.home, now });
+    assert.equal(estado.state, 'exhausted');
+    assert.equal(estado.source, 'servidor');
+    assert.equal(estado.until.getTime(), nueva.getTime());
+  } finally { ctx.cleanup(); }
+});
+
+test('cuentas OpenAI: vencida la fecha y con cuota según el servidor, se vuelve a la 1 y se restablece', async () => {
+  const ctx = contexto();
+  try {
+    const now = new Date();
+    markQuotaExhausted(ID[1], { home: ctx.home, now: new Date(now.getTime() - 3_600_000), unknownDelayMs: 60_000 });
+    const { leer } = lector(ctx, { 1: { ok: true, windows: [ventana(40, new Date(now.getTime() + 3_600_000))] } });
+    const cuenta = await prepararCuenta(ctx.executor, { home: ctx.home, now, leer });
+    assert.equal(cuenta.label, 'OpenAI 1');
+    assert.equal(lastQuotaEvent(loadQuota(ctx.home), ID[1]).event, 'restablecida');
+  } finally { ctx.cleanup(); }
+});
+
+test('cuentas OpenAI: con las tres agotadas o con una sola cuenta no se elige ninguna', async () => {
+  const ctx = contexto();
+  try {
+    const now = new Date();
+    for (const id of Object.values(ID)) markQuotaExhausted(id, { home: ctx.home, now, resetAt: new Date(now.getTime() + 86_400_000) });
+    assert.equal(await prepararCuenta(ctx.executor, { home: ctx.home, now }), null);
+  } finally { ctx.cleanup(); }
+  const sola = contexto({ cuentas: 1 });
+  try {
+    assert.equal(await prepararCuenta(sola.executor, { home: sola.home }), null);
+  } finally { sola.cleanup(); }
+});
+
+test('cuentas OpenAI: al rotar se marca la cuenta con la fecha del servidor y se pasa a la siguiente', async () => {
+  const ctx = contexto();
+  try {
+    const now = new Date();
+    const reset = new Date(now.getTime() + 7 * 86_400_000);
+    const { leer } = lector(ctx, { 1: { ok: true, windows: [ventana(100, reset), ventana(30, null)] } });
+    const cambio = await rotarCuenta({ ...ctx.executor, account: 'principal' }, "You've hit your usage limit.", { home: ctx.home, now, leer });
+    assert.deepEqual(cambio, { proveedor: 'openai', from: 'OpenAI 1', to: 'OpenAI 2', total: 3 });
+    const registro = loadQuota(ctx.home).exhausted[ID[1]];
+    assert.equal(registro.fuente, 'servidor');
+    assert.equal(Date.parse(registro.until), reset.getTime());
+  } finally { ctx.cleanup(); }
+});
+
+test('codex: usa la carpeta de la cuenta elegida en executor.account', async () => {
+  const ctx = contexto();
+  try {
+    process.env.FAKE_CODEX_QUOTA_UNLESS_HOME = ctx.dir[2];
+    const result = await run({ executor: { ...ctx.executor, account: 'cuenta-2' }, cwd: ctx.root, promptFile: '.prompt.md' });
+    assert.equal(result.ok, true);
+    assert.equal(path.resolve(ctx.calls()[0].CODEX_HOME), path.resolve(ctx.dir[2]));
+  } finally { ctx.cleanup(); }
+});
+
+test('codex: con otra cuenta con cuota no pasa a la API; con todas agotadas sí, y guarda la fecha del servidor', async () => {
+  const ctx = contexto();
+  try {
+    mkdirSync(path.join(ctx.home, 'codex-api'), { recursive: true });
+    writeFileSync(path.join(ctx.home, 'codex-api', 'auth.json'), '');
+    process.env.FAKE_CODEX_QUOTA_UNLESS_HOME = path.join(ctx.home, 'codex-api');
+
+    const primera = await run({ executor: { ...ctx.executor, account: 'principal' }, cwd: ctx.root, promptFile: '.prompt.md' });
+    assert.equal(primera.ok, false);
+    assert.equal(ctx.calls().length, 1);
+
+    const now = new Date();
+    markQuotaExhausted(ID[2], { home: ctx.home, now, resetAt: new Date(now.getTime() + 86_400_000) });
+    markQuotaExhausted(ID[3], { home: ctx.home, now, resetAt: new Date(now.getTime() + 86_400_000) });
+    const resetsAt = Math.floor(now.getTime() / 1000) + 4 * 86_400;
+    writeFileSync(path.join(ctx.dir[1], 'fake-rate-limits.json'), JSON.stringify({
+      rateLimits: { primary: { usedPercent: 100, windowDurationMins: 300, resetsAt } },
+    }));
+    const segunda = await run({ executor: { ...ctx.executor, account: 'principal' }, cwd: ctx.root, promptFile: '.prompt.md' });
+    assert.equal(segunda.ok, true);
+    assert.equal(segunda.billing, 'api');
+    const registro = loadQuota(ctx.home).exhausted[ID[1]];
+    assert.equal(registro.fuente, 'servidor');
+    assert.equal(Date.parse(registro.until), resetsAt * 1000);
+  } finally { ctx.cleanup(); }
+});
+
+test('enrutado: la entrada con varias cuentas vale mientras alguna tenga cuota', async () => {
+  const entry = { key: 'codex:gpt-6-luna', quotaId: ID[1], quotaIds: [ID[1], ID[2]] };
+  const conUna = await pickEntry([entry], { isAvailable: (id) => id === ID[2] });
+  assert.equal(conUna.entry, entry);
+  const ninguna = await pickEntry([entry], { isAvailable: () => false });
+  assert.equal(ninguna.entry, null);
+  assert.deepEqual(ninguna.skipped, [{ key: entry.key, reason: 'cuota agotada' }]);
+});
+
+test('orquestador: agotadas la 1 y la 2, la tarea sigue con la 3 sin gastar reintentos', async () => {
+  const ctx = contexto();
+  const repo = makeRepo();
+  try {
+    process.env.FAKE_CODEX_QUOTA_UNLESS_HOME = ctx.dir[3];
+    process.env.FAKE_CODEX_LOGGED_IN = '1';
+    const state = await startRun({
+      root: repo.dir,
+      task: normalizeTask(baseTask({ validation: [] })),
+      config: testConfig({ executor: ctx.executor }),
+    });
+    assert.notEqual(state.status, 'failed');
+    assert.deepEqual(state.attempts.map((a) => a.account), ['OpenAI 1', 'OpenAI 2', 'OpenAI 3']);
+    assert.equal(state.retriesUsed, 0);
+    const cambios = readEvents(repo.dir, state.id).filter((event) => event.type === 'account_switch');
+    assert.deepEqual(cambios.map(({ from, to }) => [from, to]), [['OpenAI 1', 'OpenAI 2'], ['OpenAI 2', 'OpenAI 3']]);
+    const now = new Date();
+    assert.equal(getQuotaState(ID[1], { home: ctx.home, now }).state, 'exhausted');
+    assert.equal(getQuotaState(ID[2], { home: ctx.home, now }).state, 'exhausted');
+    assert.equal(getQuotaState(ID[3], { home: ctx.home, now }).state, 'available');
+  } finally {
+    repo.cleanup();
+    ctx.cleanup();
+  }
+});

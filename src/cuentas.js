@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import os from 'node:os';
 import path from 'node:path';
 import { agentrelayHome } from './config.js';
+import { isAvailable } from './quota-state.js';
 
 export const SERVICIOS = ['luna'];
 export const PRINCIPAL = 'principal';
@@ -100,6 +101,14 @@ export function entornoCuenta(servicio, nombre = cuentaActiva(servicio), home = 
 export function quotaIdCuenta(servicio, nombre = cuentaActiva(servicio)) {
   comprobarServicio(servicio);
   return nombre === PRINCIPAL ? 'codex:chatgpt' : `codex:chatgpt@${nombre}`;
+}
+
+/**
+ * ¿Queda otra cuenta con cuota (o con la espera ya vencida, pendiente de comprobar)? Codex lo usa para no
+ * pasar a la API de pago mientras el orquestador aún puede rotar a otra cuenta gratuita.
+ */
+export function hayOtraCuentaConCuota(servicio, excepto, { home = agentrelayHome(), now = new Date() } = {}) {
+  return listarCuentas(servicio, home).some((cuenta) => cuenta !== excepto && isAvailable(quotaIdCuenta(servicio, cuenta), now, { home }));
 }
 
 /** Primer nombre libre para una cuenta nueva: cuenta-2, cuenta-3… */

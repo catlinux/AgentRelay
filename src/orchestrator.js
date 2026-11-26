@@ -32,7 +32,8 @@ import { isAvailable as quotaAvailable, markQuotaAvailable, markQuotaExhausted }
 import { registrarGasto } from './gasto.js';
 import { executorFor, pickEntry, routeEntries } from './router.js';
 import { hasApiProfile } from './executors/codex.js';
-import { prepararCuenta, rotarCuenta } from './cuentas-opencode.js';
+import { entornoCuenta, quotaIdCuenta } from './cuentas.js';
+import { prepararCuenta, rotarCuenta } from './identidades.js';
 
 export const DECISIONS = ['accept', 'fix', 'escalate', 'reject'];
 const FINAL_STATUSES = ['accepted', 'rejected'];
@@ -102,8 +103,9 @@ async function attempt(ctx, kind, { feedback, check } = {}) {
     model: state.route ? configured.model : task.model ?? configured.model,
   };
   const { provider, model } = executor;
-  // Con varias cuentas de la integración de OpenCode, AgentRelay deja activa la que toca antes de cada intento.
+  // Con varias cuentas (ChatGPT u OpenCode), AgentRelay elige la que toca antes de cada intento.
   const cuenta = await (cuentaHooks.preparar ?? prepararCuenta)(executor);
+  if (cuenta?.proveedor === 'openai') executor.account = cuenta.id;
   ctx.emit({ type: 'attempt_start', attempt: n, kind, provider, model, ...(cuenta ? { account: cuenta.label } : {}) });
 
   const startedAt = new Date().toISOString();
@@ -125,7 +127,7 @@ async function attempt(ctx, kind, { feedback, check } = {}) {
     timedOut: result.timedOut,
     error: result.error ? maskSecrets(result.error) : result.error,
     model: result.model ?? (model ? { id: model, provider } : result.model),
-    ...(cuenta ? { account: cuenta.label } : {}),
+    ...(cuenta ? { account: cuenta.label, accountId: cuenta.id } : {}),
     ...(state.route ? { route: state.route.current.key, paid: state.route.current.paid } : {}),
     iterations: result.iterations,
     toolCalls: result.toolCalls,
@@ -142,7 +144,8 @@ async function attempt(ctx, kind, { feedback, check } = {}) {
   saveState(root, state);
   if (result.ok && state.route) {
     state.route.strikes = 0;
-    try { markQuotaAvailable(state.route.current.quotaId, { home: agentrelayHome() }); } catch {}
+    // Con varias cuentas, la restablecida es la usada, no la clave genérica de la entrada.
+    try { markQuotaAvailable(cuenta?.quotaId ?? state.route.current.quotaId, { home: agentrelayHome() }); } catch {}
   }
 
   ctx.emit({
@@ -239,9 +242,10 @@ async function continueCycle(ctx, result) {
         result = await attempt(ctx, 'fix', { feedback: RETRY_FEEDBACK, check });
         continue;
       }
-      // Crédito o límite de uso agotado (no un 429): primero otra cuenta de la misma integración de OpenCode, con el mismo modelo.
+      // Crédito o límite de uso agotado (no un 429): primero otra cuenta del mismo proveedor, con el mismo modelo.
       if (errorKind === 'quota' && classifyExecutorError(errorText) === 'quota') {
-        const cambio = await (cuentaHooks.rotar ?? rotarCuenta)(currentExecutor(state), errorText);
+        const executor = { ...currentExecutor(state), account: state.attempts.at(-1)?.accountId };
+        const cambio = await (cuentaHooks.rotar ?? rotarCuenta)(executor, errorText);
         if (cambio) {
           const change = { at: new Date().toISOString(), ...cambio };
           (state.accountSwitches ??= []).push(change);
@@ -366,7 +370,8 @@ async function switchRoute(ctx, result, errorKind) {
   const { state, root } = ctx;
   const route = state.route;
   const from = route.current;
-  if (errorKind === 'quota') {
+  // Con varias cuentas, cada una ya quedó marcada al rotar (con la fecha del servidor): no se pisa.
+  if (errorKind === 'quota' && !from.quotaIds?.length) {
     try {
       markQuotaExhausted(from.quotaId, { home: agentrelayHome(), errorText: `${result.error ?? ''} ${result.rawError ?? ''}` });
     } catch {}
@@ -401,7 +406,9 @@ async function entryUsable(entry, base) {
   if (entry.type === 'codex' && entry.api) {
     if (!hasApiProfile()) return { ok: false, reason: 'sin clave de API (agentrelay login --api)' };
   } else if (adapter.authStatus) {
-    const auth = await adapter.authStatus(executor);
+    // Con varias cuentas de ChatGPT se comprueba la sesión de la primera con cuota, que es la que se usará.
+    const cuentaLibre = entry.cuentas?.find((nombre) => routeQuotaAvailable(quotaIdCuenta('luna', nombre)));
+    const auth = await adapter.authStatus(executor, cuentaLibre ? { env: entornoCuenta('luna', cuentaLibre) } : undefined);
     if (!auth.ok) return { ok: false, reason: 'sin sesión' };
     // Con una clave de API, Codex factura por uso: no es la cuota gratuita de ChatGPT.
     if (entry.type === 'codex' && !entry.paid && /api key/i.test(auth.message || '')) {

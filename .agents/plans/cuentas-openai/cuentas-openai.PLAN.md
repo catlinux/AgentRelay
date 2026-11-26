@@ -37,7 +37,10 @@ Con una segunda cuenta de ChatGPT: `agentrelay cuenta nueva`, `agentrelay cuota`
 - Terminado: `npm test` en verde salvo el fallo conocido de `alternatives` en Windows.
 - CHANGELOG (Sin publicar, Cambiado): estado de cuota por cuenta con el origen de la fecha.
 
-### Paso 2 — Selección y rotación en el orquestador · [ ]
+### Paso 2 — Selección y rotación en el orquestador · [x] (2026-11-26, sesión; tests en `test/cuentas-openai.test.js`)
+
+Hecho así: `prepararCuenta`/`rotarCuenta` de `src/identidades.js` despachan por tipo de ejecutor (OpenCode sigue con su rueda circular); el orquestador guarda `accountId` en cada intento y lo pasa al rotar; `codex.run` no pasa a la API mientras `hayOtraCuentaConCuota` (`src/cuentas.js`) y marca con `marcarCuentaAgotada` (fecha del servidor). Con una sola cuenta no cambia nada. La entrada del router lleva `cuentas`/`quotaIds` solo con dos o más cuentas; `switchRoute` no la vuelve a marcar. Pendiente para el paso 5: `orden.js` aún muestra el estado de la entrada con el `quotaId` de la cuenta activa.
+
 - Ejecutor: sesión propia, Opus, esfuerzo medio.
 - Archivos: `src/orchestrator.js`, `src/executors/codex.js`, `src/router.js`, `src/cuentas-opencode.js`.
 - Contenido:

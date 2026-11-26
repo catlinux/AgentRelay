@@ -4,9 +4,10 @@
 // Una entrada es { key, type, model, api, paid, quotaId, tier, trainsOnData, label }:
 //   - key identifica la entrada en los eventos y el informe ("codex:gpt-6-luna", "codex-api:gpt-6-luna"…).
 //   - quotaId es la clave de src/quota-state.js con la que se marca y consulta su cuota.
+//   - cuentas y quotaIds (opcionales): con varias cuentas de ChatGPT, sus nombres y sus claves de cuota.
 
 import { EXECUTOR_DEFAULTS } from './config.js';
-import { quotaIdCuenta } from './cuentas.js';
+import { listarCuentas, quotaIdCuenta } from './cuentas.js';
 import { quotaGroup } from './executors/antigravity.js';
 
 
@@ -38,6 +39,12 @@ export function routeEntries({ config } = {}) {
     key: `codex:${codexModel}`, type: 'codex', model: codexModel, api: false, paid: false,
     quotaId: quotaIdCuenta('luna'), tier: 'A', trainsOnData: false, label: `${codexModel} (cuota gratuita de ChatGPT)`,
   };
+  // Con varias cuentas de ChatGPT la entrada vale mientras alguna tenga cuota; la cuenta la elige el orquestador.
+  const cuentas = listarCuentas('luna');
+  if (cuentas.length >= 2) {
+    luna.cuentas = cuentas;
+    luna.quotaIds = cuentas.map((cuenta) => quotaIdCuenta('luna', cuenta));
+  }
   entries.push(luna);
   keys.add(luna.key);
   for (const spec of config.routing?.freeOrder ?? []) {
@@ -81,7 +88,8 @@ export async function pickEntry(entries, { isAvailable, isUsable = async () => (
   const skipped = [];
   for (const entry of entries) {
     if (exclude.includes(entry.key)) continue;
-    if (!isAvailable(entry.quotaId)) { skipped.push({ key: entry.key, reason: 'cuota agotada' }); continue; }
+    const disponible = entry.quotaIds?.length ? entry.quotaIds.some((id) => isAvailable(id)) : isAvailable(entry.quotaId);
+    if (!disponible) { skipped.push({ key: entry.key, reason: 'cuota agotada' }); continue; }
     const usable = await isUsable(entry);
     if (!usable.ok) { skipped.push({ key: entry.key, reason: usable.reason || 'no disponible' }); continue; }
     return { entry, skipped };

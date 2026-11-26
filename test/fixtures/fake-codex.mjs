@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
@@ -29,6 +29,28 @@ if (args[0] === 'login') {
 }
 if (args[0] === '--version') {
   process.stdout.write('fake-codex 1.0\n');
+  process.exit(0);
+}
+// app-server mínimo: los límites de cada cuenta salen de fake-rate-limits.json dentro de su CODEX_HOME;
+// sin ese archivo responde como una cuenta sin sesión. No se registra en FAKE_CODEX_LOG (no es una tarea).
+if (args[0] === 'app-server') {
+  const file = path.join(process.env.CODEX_HOME || '', 'fake-rate-limits.json');
+  const limits = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+  const reply = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
+  let buffer = '';
+  for await (const chunk of process.stdin) {
+    buffer += chunk;
+    let index;
+    while ((index = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, index).trim();
+      buffer = buffer.slice(index + 1);
+      let message;
+      try { message = JSON.parse(line); } catch { continue; }
+      if (message.id === 0) reply({ id: 0, result: {} });
+      else if (message.id === 2) reply({ id: 2, result: { account: { email: limits?.email ?? null } } });
+      else if (message.id === 1) reply(limits ? { id: 1, result: { rateLimits: limits.rateLimits } } : { id: 1, error: { message: 'authentication required' } });
+    }
+  }
   process.exit(0);
 }
 if (process.env.FAKE_CODEX_QUOTA_UNLESS_HOME) {
