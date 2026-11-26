@@ -75,7 +75,9 @@ Hecho así: `textoEstadoCuenta(cuenta)` exportada en `src/project-state.js` (el 
   - Con una sola cuenta, una línea «OpenAI 1». Sin Codex configurado, sin bloque.
 - Terminado: test de las cuatro líneas; `ESTADO.md` (`status --write`) incluye el bloque.
 
-### Paso 5 — `cuenta`, `orden` y `cuota` · [ ]
+### Paso 5 — `cuenta`, `orden` y `cuota` · [x] (2026-11-26, ejecuciones 20261126-204141-a091 y 20261126-204852-1ac8)
+
+Hecho así: `orden` muestra una línea por cuenta (también con una sola) y, con dos o más, la entrada dice «disponible» si alguna lo está y «sin cuentas disponibles» si ninguna. Como las tareas usan la primera disponible, `cuenta` y `cuota` ya no muestran cuenta «en uso» (`cuenta <n>` inicia sesión si hace falta y sigue llamando a `activarCuenta`, que solo afecta a `login` y a las comprobaciones). Las credenciales de OpenCode en `orden` quedan en `TODO.md`. Para el paso 6: `docs/COMANDOS.md` conserva la ayuda antigua.
 - Ejecutor: AgentRelay, esfuerzo bajo.
 - Archivos: `src/cuenta-cmd.js`, `src/orden.js`, `src/cuota.js`, tests.
 - Contenido: etiquetas «OpenAI n»; `cuenta nueva` muestra el error de la cuarta cuenta; `orden` muestra una línea por cuenta bajo la entrada de ChatGPT con el mismo texto de estado que `status`; `orden` y `cuota` tratan el estado `credential` (hoy esperan `until` o `nextProbe`).
