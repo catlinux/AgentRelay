@@ -11,8 +11,10 @@ import readline from 'node:readline/promises';
 import { EXECUTOR_DEFAULTS, loadConfig } from './config.js';
 import {
   activarCuenta, borrarCuenta, correoLuna, crearCuenta, cuentaActiva, entornoCuenta, listarCuentas, nombreLibre, PRINCIPAL,
+  quotaIdCuenta,
 } from './cuentas.js';
 import { formatReset } from './cuota.js';
+import { clearCredentialInvalid, getQuotaState } from './quota-state.js';
 import { readRateLimits } from './executors/codex.js';
 import { getExecutor } from './executors/index.js';
 
@@ -67,10 +69,14 @@ async function iniciarSesion(cuenta, config, values, out) {
 }
 
 async function usar(fila, config, values, out) {
-  if (!fila.ok) {
+  const id = quotaIdCuenta('luna', fila.cuenta);
+  // Una sesión caducada no aparece como «sin sesión»: hay que iniciar sesión igualmente para borrar la marca.
+  const marcada = getQuotaState(id).state === 'credential';
+  if (!fila.ok || marcada) {
     await iniciarSesion(fila.cuenta, config, values, out);
     const nueva = (await listarTodas(config)).find((f) => f.cuenta === fila.cuenta);
     if (!nueva?.ok) throw new Error('No se completó el inicio de sesión; la cuenta en uso no ha cambiado.');
+    clearCredentialInvalid(id);
     fila = nueva;
   }
   activarCuenta('luna', fila.cuenta);
@@ -99,6 +105,8 @@ export async function cmdCuenta(positionals, values, { out = (line) => process.s
           borrarCuenta('luna', cuenta);
           err('No se completó el inicio de sesión; no se ha añadido ninguna cuenta.');
         } else {
+          // Un nombre borrado puede reutilizarse: la marca de credencial del anterior no debe aplicarse.
+          clearCredentialInvalid(quotaIdCuenta('luna', cuenta));
           activarCuenta('luna', cuenta);
           out(`✔ Añadida y en uso: ${fila.correo || cuenta} (${fila.estado}). Para volver a otra: agentrelay cuenta`);
         }
@@ -117,6 +125,7 @@ export async function cmdCuenta(positionals, values, { out = (line) => process.s
       const fila = buscar(segundo);
       if (fila.cuenta === PRINCIPAL) throw new Error('La cuenta principal no se quita desde AgentRelay (es la sesión normal de Codex).');
       borrarCuenta('luna', fila.cuenta);
+      clearCredentialInvalid(quotaIdCuenta('luna', fila.cuenta));
       out(`✔ Quitada ${fila.correo || fila.cuenta} y su sesión guardada.`);
       return 0;
     }

@@ -8,6 +8,7 @@ import { ejecutorDeAtajo, resolverGratuito, resolverPago } from '../src/catalogo
 import { parseUseArgs } from '../src/use.js';
 import { loadConfig } from '../src/config.js';
 import { registrarGasto } from '../src/gasto.js';
+import { markCredentialInvalid } from '../src/quota-state.js';
 
 function entorno() {
   const root = mkdtempSync(path.join(os.tmpdir(), 'agentrelay-orden-'));
@@ -73,6 +74,16 @@ test('menú Enter y opción inválida no cambian configuración; no interactivo 
     assert.equal(await env.ejecutar(), 0);
     assert.deepEqual(env.config().routing.paidOrder, previo);
     assert.match(env.texto(), /Número inválido/);
+  } finally { env.limpiar(); }
+});
+
+test('una cuenta con la sesión caducada se muestra como tal, sin fechas inválidas', async () => {
+  const env = entorno();
+  try {
+    markCredentialInvalid('codex:chatgpt', { home: env.home, now: env.runtime.now });
+    assert.equal(await env.ejecutar(), 0);
+    assert.match(env.texto(), /1\. Luna · cuenta de ChatGPT \(Codex\) · gratis · sesión caducada \(agentrelay cuenta\) · /);
+    assert.doesNotMatch(env.texto(), /NaN/);
   } finally { env.limpiar(); }
 });
 

@@ -53,7 +53,9 @@ Hecho así: `prepararCuenta`/`rotarCuenta` de `src/identidades.js` despachan por
 - Terminado: `npm test` en verde; tests de 1→2→3, de no llamar a una agotada antes de `hasta`, de las tres agotadas → siguiente entrada, y de la API solo al final.
 - CHANGELOG (Añadido): rotación automática entre hasta tres cuentas de ChatGPT.
 
-### Paso 3 — Credenciales caducadas · [ ]
+### Paso 3 — Credenciales caducadas · [x] (2026-11-26, ejecuciones 20261126-201136-c1d9, 20261126-201525-89a9 y 20261126-202313-1340)
+
+Hecho así: textos reales de Codex (sacados de su binario) e «Invalid credential» en `classifyExecutorError`; `identidades.invalidarCuenta` marca solo con 2+ cuentas; el orquestador exige que el patrón esté en `result.error` y que no sea el respaldo por API; `preflight` y `entryUsable` admiten cualquier cuenta con sesión; `cuenta <n>` y `login` borran la marca. Pendiente para el paso 5: `orden` muestra el estado de la entrada, no de cada cuenta (tampoco las credenciales de OpenCode). Sin probar con una caducidad real.
 - Ejecutor: AgentRelay, esfuerzo medio.
 - Archivos: `src/executors/common.js`, `src/orchestrator.js`, test.
 - Contenido: reconocer sesión caducada o revocada de Codex y «Invalid credential» de OpenCode; `markCredentialInvalid`, avisar «OpenAI n: sesión caducada → agentrelay cuenta n» (en `watch` e informe) y rotar. Con una sola cuenta, avisar y dejar actuar al enrutado. Cubre el punto de OpenCode del TODO y el paso 6 de `cuentas-opencode.PLAN.md`. Tras un `login` correcto, `markQuotaAvailable` de esa cuenta.

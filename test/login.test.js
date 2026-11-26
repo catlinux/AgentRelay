@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +44,27 @@ test('login reconoce una sesión existente y no abre Codex', () => {
     assert.match(res.stdout, /Sesión activa: Logged in using ChatGPT/);
     assert.equal(res.stdout.includes('Se abrirá'), false);
     assert.equal(requireCalls(log), '');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('login vuelve a iniciar sesión y borra la marca de sesión caducada', () => {
+  const { dir, log } = setup();
+  try {
+    const home = path.join(dir, 'home');
+    mkdirSync(home, { recursive: true });
+    writeFileSync(path.join(home, 'quota.json'), JSON.stringify({
+      exhausted: {
+        'codex:chatgpt': { at: new Date().toISOString(), until: null, reason: 'sesión caducada', fuente: 'credencial' },
+      },
+      quotaLog: [],
+    }));
+    const res = cli(dir, ['login', '--device'], { FAKE_CODEX_LOGGED_IN: '1' });
+    assert.equal(res.status, 0, res.stderr);
+    assert.doesNotMatch(res.stdout, /Sesión activa:/);
+    assert.match(res.stdout, /✔ Sesión iniciada/);
+    assert.equal(readFileSync(log, 'utf8').trim(), '["login","--device-auth"]');
+    const quota = JSON.parse(readFileSync(path.join(home, 'quota.json'), 'utf8'));
+    assert.equal(quota.exhausted['codex:chatgpt'], undefined);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

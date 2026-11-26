@@ -22,6 +22,9 @@ function estadoDe(entry, now) {
   if (entry.api && !hasApiProfile()) return 'sin configurar (agentrelay login --api)';
   const quota = getQuotaState(entry.quotaId, { home: agentrelayHome(), now });
   if (quota.state === 'available') return 'disponible';
+  if (quota.state === 'credential') {
+    return entry.type === 'codex' && !entry.api ? 'sesión caducada (agentrelay cuenta)' : 'credencial no válida';
+  }
   const hasta = new Date(quota.state === 'unknown' ? quota.nextProbe : quota.until);
   const dia = hasta.toDateString() === now.toDateString() ? '' : `${hasta.getDate()}/${hasta.getMonth() + 1} `;
   return `agotado hasta ${dia}${hora(hasta)}`;

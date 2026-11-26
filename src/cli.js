@@ -31,7 +31,7 @@ import { cmdUse } from './use.js';
 import { cmdOrden } from './orden.js';
 import { cmdCuota } from './cuota.js';
 import { cmdCuenta } from './cuenta-cmd.js';
-import { quotaIdCuenta } from './cuentas.js';
+import { cuentaActiva, quotaIdCuenta } from './cuentas.js';
 import { canOpenBrowser } from './platform.js';
 import { createOutput } from './output.js';
 import { isOrphaned, lastActivityMs } from './orphans.js';
@@ -41,7 +41,7 @@ import { pendingChanges } from './git.js';
 import { collectProjectState, refreshProjectState, renderProjectState, writeProjectState } from './project-state.js';
 import { hookDecision, projectUsesAgentRelay } from './hook.js';
 import { hookStatus, installHook, removeHook } from './claude-hook.js';
-import { isExhausted as quotaIsExhausted, lastQuotaEvent, loadQuota } from './quota-state.js';
+import { clearCredentialInvalid, getQuotaState, isExhausted as quotaIsExhausted, lastQuotaEvent, loadQuota } from './quota-state.js';
 import { commandNames, renderCommandHelp } from './help.js';
 import { commandParts as opencodeCommandParts } from './executors/opencode.js';
 import { apiProfileDir, commandParts as codexCommandParts, hasApiProfile } from './executors/codex.js';
@@ -994,11 +994,17 @@ async function cmdLogin(positionals, values) {
     return 0;
   }
   const current = adapter.authStatus ? await adapter.authStatus(executor) : { ok: false, message: '' };
-  if (current.ok) {
+  // Con una cuenta de ChatGPT marcada como caducada, una sesión que aún responde no basta: hay que entrar de nuevo.
+  const cuenta = executor.type === 'codex' ? cuentaActiva('luna') : null;
+  const id = cuenta === null ? null : quotaIdCuenta('luna', cuenta);
+  const marcada = id !== null && getQuotaState(id).state === 'credential';
+  if (current.ok && !marcada) {
     process.stdout.write(`Sesión activa: ${current.message}. Para cambiar de cuenta ejecuta "codex logout" y vuelve a ejecutar este comando.\n`);
     return 0;
   }
-  return signIn(adapter, executor, { device: values.device, browser: values.browser, showAccountHint: !values.quiet });
+  const code = await signIn(adapter, executor, { device: values.device, browser: values.browser, showAccountHint: !values.quiet });
+  if (code === 0 && marcada) clearCredentialInvalid(id);
+  return code;
 }
 
 /** Abre Antigravity CLI para iniciar sesión con Google y confirma que quedó guardada. */

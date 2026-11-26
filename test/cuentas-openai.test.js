@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { carpetaCuenta, crearCuenta, quotaIdCuenta } from '../src/cuentas.js';
+import { cmdCuenta } from '../src/cuenta-cmd.js';
 import { run } from '../src/executors/codex.js';
 import { readEvents } from '../src/events.js';
 import { invalidarCuenta, prepararCuenta, rotarCuenta } from '../src/identidades.js';
@@ -187,6 +188,36 @@ test('cuentas OpenAI: clearCredentialInvalid borra la marca de credencial pero n
     markQuotaExhausted(ID[2], { home: ctx.home, now, resetAt: new Date(now.getTime() + 86_400_000) });
     assert.equal(clearCredentialInvalid(ID[2], { home: ctx.home, now }), false);
     assert.equal(getQuotaState(ID[2], { home: ctx.home, now }).state, 'exhausted');
+  } finally { ctx.cleanup(); }
+});
+
+test('cuenta: una cuenta marcada como caducada vuelve a iniciar sesión y borra la marca', async () => {
+  const ctx = contexto();
+  try {
+    writeFileSync(path.join(ctx.root, 'agentrelay.config.json'), JSON.stringify({ executor: ctx.executor }));
+    writeFileSync(path.join(ctx.dir[1], 'fake-rate-limits.json'), JSON.stringify({ rateLimits: { primary: { usedPercent: 10, windowDurationMins: 300 } } }));
+    const now = new Date();
+    markCredentialInvalid(ID[1], { home: ctx.home, now });
+    const salida = [];
+    const errores = [];
+    const code = await cmdCuenta(['1'], { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
+    assert.equal(code, 0, errores.join('\n'));
+    assert.deepEqual(ctx.calls(), [['login']]);
+    assert.equal(getQuotaState(ID[1], { home: ctx.home, now }).state, 'available');
+  } finally { ctx.cleanup(); }
+});
+
+test('cuenta quitar borra también la marca de credencial de la cuenta quitada', async () => {
+  const ctx = contexto();
+  try {
+    writeFileSync(path.join(ctx.root, 'agentrelay.config.json'), JSON.stringify({ executor: ctx.executor }));
+    const now = new Date();
+    markCredentialInvalid(ID[2], { home: ctx.home, now, reason: 'sesión caducada' });
+    const salida = [];
+    const errores = [];
+    const code = await cmdCuenta(['quitar', '2'], { cwd: ctx.root }, { out: (line) => salida.push(line), err: (line) => errores.push(line) });
+    assert.equal(code, 0, errores.join('\n'));
+    assert.equal(getQuotaState(ID[2], { home: ctx.home, now }).state, 'available');
   } finally { ctx.cleanup(); }
 });
 
