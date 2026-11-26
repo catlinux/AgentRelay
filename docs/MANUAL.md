@@ -122,7 +122,7 @@ OpenAI 2: Sesión caducada → agentrelay cuenta openai 2
 
 **Sesión caducada o revocada:** con dos o más cuentas se marca (no caduca sola), se avisa en `watch` y en el informe y se pasa a otra. Con una sola cuenta se avisa y todo sigue como antes. Volver a iniciar sesión (`agentrelay cuenta openai <n>` o `agentrelay login`) borra la marca.
 
-Con una sola cuenta todo funciona como antes. La rotación con cuentas reales todavía no se ha probado.
+Con una sola cuenta todo funciona como antes. Con cuentas reales se ha comprobado que una cuenta agotada se salta y la tarea gasta de la siguiente; el cambio en plena tarea todavía no.
 
 **Condiciones de OpenAI** (leídas el 2026-11-26; es información, no consejo legal): prohíben compartir credenciales y «circumventing any rate limits or restrictions» (Terms of Use de la UE, 16-01-2026); en la API, «configure the Services to avoid Usage Limits» (Services Agreement 3.3(i)). Permiten usar Codex CLI con la sesión de ChatGPT y Codex con clave de API propia. No regulan cuántas cuentas puede tener una persona ni cambiar entre cuentas propias al agotarse una. El riesgo: según cómo interprete OpenAI «restrictions», la suspensión de una o de todas las cuentas. La decisión es tuya.
 

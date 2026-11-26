@@ -23,7 +23,10 @@ Hasta tres cuentas personales de ChatGPT, mostradas como «OpenAI 1/2/3», con e
 
 ## Pasos
 
-### Paso 0 — Prueba real previa (usuario) · [ ]
+### Paso 0 — Prueba real previa (usuario) · [x] (2026-11-26, ejecución 20261126-212943-c87a)
+
+Probado en Windows con dos cuentas: `cuota` muestra correos y cuotas distintos; con la 1 agotada, los tres intentos usaron OpenAI 2 (su cuota bajó) y la 1 quedó registrada con la fecha del servidor. Una tercera cuenta quedó creada sin sesión (OpenAI limita las activaciones seguidas). Sin probar: agotamiento en plena tarea y sesión caducada.
+
 Con una segunda cuenta de ChatGPT: `agentrelay cuenta nueva openai`, `agentrelay cuota` y una tarea corta con esa cuenta activa. Terminado: `cuota` muestra correos y cuotas distintos y la tarea gasta de la cuenta 2. Si `CODEX_HOME` no aísla la sesión, parar y anotarlo aquí.
 
 ### Paso 1 — Interfaz de identidades y estado de cuota · [x] (2026-11-26, ejecuciones 20261126-190956-f238 y 20261126-194356-b8fc)
