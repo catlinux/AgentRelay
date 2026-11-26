@@ -83,7 +83,10 @@ Hecho así: `orden` muestra una línea por cuenta (también con una sola) y, con
 - Contenido: etiquetas «OpenAI n»; `cuenta nueva` muestra el error de la cuarta cuenta; `orden` muestra una línea por cuenta bajo la entrada de ChatGPT con el mismo texto de estado que `status`; `orden` y `cuota` tratan el estado `credential` (hoy esperan `until` o `nextProbe`).
 - Terminado: `npm test` en verde.
 
-### Paso 6 — Documentación · [ ]
+### Paso 6 — Documentación · [x] (2026-11-26, ejecución 20261126-205623-8c55 y sesión)
+
+Hecho así: `docs/MANUAL.md` delegado; en `docs/COMANDOS.md` las secciones `orden`, `cuenta` y `cuota` regeneradas desde `src/help.js`; README, GUIA y DISENO con cambios de pocas líneas en la sesión. El punto principal de `TODO.md` queda quitado; sigue allí el paso 0 (prueba con cuentas reales).
+
 - Ejecutor: AgentRelay, esfuerzo bajo, **un archivo por tarea**: `docs/MANUAL.md`, `docs/COMANDOS.md`, `docs/DISENO.md`, `README.md`, `README.en.md`.
 - Incluir: cómo añadir cuentas, qué significa cada estado y el resumen de condiciones de OpenAI (sección siguiente) como información, no como consejo legal.
 - Al final (sesión): quitar el punto de `TODO.md` y completar `CHANGELOG.md`.
