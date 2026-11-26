@@ -14,7 +14,7 @@ Necesitan al usuario en casa o una clave:
 - [ ] **Antigravity: primera tarea real revisada** con `agentrelay use antigravity` (la del Cofre de Kolkar quedó a medias): comprobar el informe, que `watch` muestra los archivos que cambia y el texto real del error cuando se agota un cupo semanal. Después, probar Claude Sonnet 4.6 (`agentrelay use antigravity claude-sonnet-4-6`).
 - [ ] Antigravity en Windows: instalador, ruta de `agy` y `login antigravity`.
 - [ ] Antigravity: buscar cómo leer la cuota sin abrir `agy` (hoy solo `/usage` dentro; `-p "/usage"` no sirve). Varias cuentas: `agy` no permite cambiar su carpeta de sesión.
-- [ ] Varias cuentas de ChatGPT: conectar la tercera (`agentrelay cuenta openai 3`) y comprobar con un caso real el cambio de cuenta al agotarse la cuota en plena tarea.
+- [ ] Varias cuentas de ChatGPT: comprobar con un caso real el cambio de cuenta al agotarse la cuota en plena tarea.
 - [ ] Probar `references` en una tarea real de un proyecto web con una guía de diseño.
 - [ ] `agentrelay login` con una sesión ya abierta dice «ejecuta codex logout», pero `codex` no está en el PATH (va dentro de AgentRelay): dar la ruta completa o añadir `agentrelay logout`.
 - [ ] Comparar DeepSeek V4 Flash y Pro como ejecutores de pago en tareas reales.
