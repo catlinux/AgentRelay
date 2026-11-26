@@ -78,14 +78,13 @@ export function isTransientError(text) {
     || /\b(?:status|http|error|code)[^a-z0-9]{0,3}50[234]\b/.test(value);
 }
 
-/** Extrae del error de cuota el instante a partir del que se puede reintentar. */
-export function parseQuotaReset(text, now = new Date()) {
+/** Extrae del error de cuota el instante a partir del que se puede reintentar; `maxDelayMs` limita cuánto puede alejarse. */
+export function parseQuotaReset(text, now = new Date(), { maxDelayMs = 14 * 24 * 60 * 60 * 1000 } = {}) {
   const value = String(text ?? '');
-  const maxDelay = 14 * 24 * 60 * 60 * 1000;
   const valid = (date) => {
     if (!(date instanceof Date) || !Number.isFinite(date.getTime())) return null;
     const delay = date.getTime() - now.getTime();
-    return delay > 0 && delay <= maxDelay ? date : null;
+    return delay > 0 && delay <= maxDelayMs ? date : null;
   };
 
   for (const match of value.matchAll(/"resets_in_seconds"\s*:\s*(\d+(?:\.\d+)?)/gi)) {
