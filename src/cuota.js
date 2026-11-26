@@ -6,7 +6,7 @@
 
 import { loadConfig } from './config.js';
 import { readRateLimits } from './executors/codex.js';
-import { correoLuna, cuentaActiva, entornoCuenta, listarCuentas, PRINCIPAL, quotaIdCuenta } from './cuentas.js';
+import { correoLuna, entornoCuenta, listarCuentas, PRINCIPAL, quotaIdCuenta } from './cuentas.js';
 import { quotaGroup } from './executors/antigravity.js';
 import { getQuotaState } from './quota-state.js';
 
@@ -33,10 +33,11 @@ function windowName(minutes) {
   return minutes % 1440 === 0 ? `${minutes / 1440} días` : minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`;
 }
 
-function recordedState(quotaId, now) {
+function recordedState(quotaId, now, { credentialNote = 'credencial no válida' } = {}) {
   const state = getQuotaState(quotaId, { now });
   if (state.state === 'exhausted') return { exhausted: true, resetAt: state.until.toISOString(), note: 'agotada según el último error' };
   if (state.state === 'unknown') return { exhausted: true, resetAt: state.nextProbe.toISOString(), note: 'agotada; se vuelve a probar' };
+  if (state.state === 'credential') return { exhausted: true, resetAt: null, note: credentialNote };
   return null;
 }
 
@@ -47,26 +48,23 @@ function recordedState(quotaId, now) {
 export async function collectQuotas({ config, now = new Date(), readers = {} } = {}) {
   const readLuna = readers.luna ?? ((cuenta) => readRateLimits(config.executor.type === 'codex' ? config.executor : { command: 'codex' }, { env: entornoCuenta('luna', cuenta) }));
   const cuentas = readers.cuentas ?? ((servicio) => listarCuentas(servicio));
-  const activa = readers.activa ?? ((servicio) => cuentaActiva(servicio));
   const correo = readers.correo ?? ((servicio, cuenta) => correoLuna(cuenta));
-  // Con varias cuentas se muestra el correo de cada una y cuál está en uso.
-  const etiqueta = (servicio, cuenta) => {
-    if (cuentas(servicio).length < 2) return '';
-    return ` · ${correo(servicio, cuenta) || cuenta}${cuenta === activa(servicio) ? ' (en uso)' : ''}`;
-  };
   const result = [];
 
-  for (const cuenta of cuentas('luna')) {
+  const lunaCuentas = cuentas('luna');
+  for (const [indice, cuenta] of lunaCuentas.entries()) {
+    const n = indice + 1;
     const luna = await readLuna(cuenta);
     result.push({
       id: cuenta === PRINCIPAL ? 'luna' : `luna@${cuenta}`,
-      nombre: `Luna · cuenta de ChatGPT (Codex)${etiqueta('luna', cuenta)}`,
+      // Con varias cuentas se añade el correo de cada una para distinguirlas.
+      nombre: `OpenAI ${n} · cuenta de ChatGPT (Codex)${lunaCuentas.length >= 2 ? ` · ${correo('luna', cuenta) || cuenta}` : ''}`,
       ok: luna.ok,
       mensaje: luna.ok ? (luna.plan ? `plan ${luna.plan}` : '') : luna.message,
       ventanas: luna.ok ? luna.windows.map((w) => ({
         nombre: windowName(w.windowMinutes), quedaPct: w.usedPercent == null ? null : Math.max(0, 100 - w.usedPercent), resetAt: w.resetAt,
       })) : [],
-      registro: recordedState(quotaIdCuenta('luna', cuenta), now),
+      registro: recordedState(quotaIdCuenta('luna', cuenta), now, { credentialNote: `sesión caducada → agentrelay cuenta ${n}` }),
     });
   }
 
@@ -105,7 +103,7 @@ export function renderQuotas(quotas, now = new Date()) {
       const pct = w.quedaPct == null ? '¿?' : `${w.quedaPct} %`;
       lines.push(`  ${w.quedaPct === 0 ? '✖' : '✔'} ${w.nombre}: queda ${pct}${amount}${reset}`);
     }
-    if (item.registro) lines.push(`  ✖ ${item.registro.note} hasta ${formatReset(item.registro.resetAt, now)}`);
+    if (item.registro) lines.push(`  ✖ ${item.registro.note}${item.registro.resetAt ? ` hasta ${formatReset(item.registro.resetAt, now)}` : ''}`);
     if (!item.ventanas.length && !item.registro && !item.ok) lines.push(item.id.startsWith('antigravity:') ? '  ✔ sin agotar según AgentRelay' : '  · estado desconocido');
     lines.push('');
   }

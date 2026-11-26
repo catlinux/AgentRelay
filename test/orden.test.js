@@ -8,7 +8,10 @@ import { ejecutorDeAtajo, resolverGratuito, resolverPago } from '../src/catalogo
 import { parseUseArgs } from '../src/use.js';
 import { loadConfig } from '../src/config.js';
 import { registrarGasto } from '../src/gasto.js';
-import { markCredentialInvalid } from '../src/quota-state.js';
+import { crearCuenta } from '../src/cuentas.js';
+import { estadoCuentas } from '../src/identidades.js';
+import { textoEstadoCuenta } from '../src/project-state.js';
+import { markCredentialInvalid, markQuotaExhausted } from '../src/quota-state.js';
 
 function entorno() {
   const root = mkdtempSync(path.join(os.tmpdir(), 'agentrelay-orden-'));
@@ -84,6 +87,30 @@ test('una cuenta con la sesión caducada se muestra como tal, sin fechas inváli
     assert.equal(await env.ejecutar(), 0);
     assert.match(env.texto(), /1\. Luna · cuenta de ChatGPT \(Codex\) · gratis · sesión caducada \(agentrelay cuenta\) · /);
     assert.doesNotMatch(env.texto(), /NaN/);
+  } finally { env.limpiar(); }
+});
+
+test('con varias cuentas de ChatGPT muestra el estado de cada una y resume la línea principal', async () => {
+  const env = entorno();
+  try {
+    crearCuenta('luna', 'cuenta-2', env.home);
+    crearCuenta('luna', 'cuenta-3', env.home);
+    const ahora = env.runtime.now;
+    markQuotaExhausted('codex:chatgpt', { home: env.home, now: ahora, resetAt: new Date('2026-10-16T09:00:00') });
+    markCredentialInvalid('codex:chatgpt@cuenta-2', { home: env.home, now: ahora });
+    assert.equal(await env.ejecutar(), 0);
+    const lineas = env.texto().split('\n');
+    assert.match(env.texto(), /1\. Luna · cuenta de ChatGPT \(Codex\) · gratis · disponible · /);
+    for (const cuenta of await estadoCuentas('openai', { now: ahora })) {
+      assert.ok(lineas.includes(`     ${cuenta.etiqueta}: ${textoEstadoCuenta(cuenta)}`), `falta la línea de ${cuenta.etiqueta}`);
+    }
+    assert.match(env.texto(), /OpenAI 2: Sesión caducada → agentrelay cuenta 2/);
+    assert.doesNotMatch(env.texto(), /NaN/);
+
+    markQuotaExhausted('codex:chatgpt@cuenta-3', { home: env.home, now: ahora, resetAt: new Date('2026-10-16T09:00:00') });
+    env.salida.length = 0;
+    assert.equal(await env.ejecutar(), 0);
+    assert.match(env.texto(), /1\. Luna · cuenta de ChatGPT \(Codex\) · gratis · sin cuentas disponibles · /);
   } finally { env.limpiar(); }
 });
 

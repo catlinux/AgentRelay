@@ -12,6 +12,8 @@ import { agentrelayHome, loadConfig } from './config.js';
 import { CATALOGO, nombreDeRuta, resolverGratuito, resolverPago } from './catalogo-ia.js';
 import { archivoUsuario, escribirAjustesUsuario } from './config-usuario.js';
 import { hasApiProfile } from './executors/codex.js';
+import { estadoCuentas } from './identidades.js';
+import { textoEstadoCuenta } from './project-state.js';
 import { getQuotaState } from './quota-state.js';
 import { resumenGasto } from './gasto.js';
 import { routeEntries } from './router.js';
@@ -39,20 +41,26 @@ function gastoTexto(route, now) {
   return `hoy: ${parte(hoy)} · total: ${parte(total)}`;
 }
 
-function mostrar(loaded, out, now = new Date()) {
+async function mostrar(loaded, out, now = new Date()) {
   const { routing } = loaded.config;
   out(`Orden del enrutado (routing.mode: ${routing.mode})`);
   if (routing.mode !== 'auto') {
     out('  El enrutado está apagado: se usa solo el ejecutor de "agentrelay use". Para activarlo: agentrelay set routing auto');
   }
   const gratis = new Set((routing.freeOrder ?? []).map((spec) => spec.replace(/^opencode:/, '')));
+  // Estado guardado de las cuentas de ChatGPT, con el mismo instante que el resto de la lista.
+  const cuentasOpenai = await estadoCuentas('openai', { now });
   routeEntries({ config: loaded.config }).forEach((entry, index) => {
     const tipo = entry.paid ? 'de pago' : 'gratis';
-    const estado = estadoDe(entry, now);
+    const esLuna = entry.type === 'codex' && !entry.api;
+    const estado = esLuna && entry.quotaIds?.length >= 2
+      ? (cuentasOpenai.some((cuenta) => cuenta.estado.state === 'available') ? 'disponible' : 'sin cuentas disponibles')
+      : estadoDe(entry, now);
     const spec = entry.api ? `codex-api:${entry.model}` : entry.type === 'opencode' ? `opencode:${entry.model}` : null;
     const nombre = entry.type === 'antigravity' ? `Antigravity · cuenta de Google (${entry.model === 'auto' ? 'Gemini' : entry.model})`
-      : spec && !gratis.has(entry.model) ? nombreDeRuta(spec) : (entry.type === 'codex' && !entry.api ? 'Luna · cuenta de ChatGPT (Codex)' : entry.model);
+      : spec && !gratis.has(entry.model) ? nombreDeRuta(spec) : (esLuna ? 'Luna · cuenta de ChatGPT (Codex)' : entry.model);
     out(`  ${index + 1}. ${nombre} · ${tipo} · ${estado} · ${gastoTexto(entry.key, now)}`);
+    if (esLuna) for (const cuenta of cuentasOpenai) out(`     ${cuenta.etiqueta}: ${textoEstadoCuenta(cuenta)}`);
   });
   out('');
   out('Cambiar:');
@@ -82,7 +90,7 @@ export async function cmdOrden(positionals, values, runtime = {}) {
   try {
     if (!accion) {
       let loaded = loadConfig(opts);
-      mostrar(loaded, out, runtime.now);
+      await mostrar(loaded, out, runtime.now);
       const interactivo = runtime.interactivo === true || (runtime.interactivo !== false && process.stdin.isTTY && process.stdout.isTTY);
       if (interactivo) {
         const opciones = CATALOGO.filter((item) => item.ruta);
@@ -95,7 +103,7 @@ export async function cmdOrden(positionals, values, runtime = {}) {
             if (!Number.isInteger(n) || n < 1 || n > opciones.length) out('Número inválido.');
             else {
               loaded = escribirAjustesUsuario([['routing.paidOrder', [resolverPago(opciones[n - 1].id)]]], opts);
-              mostrar(loaded, out, runtime.now);
+              await mostrar(loaded, out, runtime.now);
               avisarProyecto(loaded, ['routing.paidOrder'], out);
             }
           }
@@ -121,7 +129,7 @@ export async function cmdOrden(positionals, values, runtime = {}) {
       throw new Error(`No entiendo "${accion}". Uso: agentrelay orden [gratis <modelos> | pago <nombres> | reset]`);
     }
     const loaded = escribirAjustesUsuario(edits, opts);
-    mostrar(loaded, out, runtime.now);
+    await mostrar(loaded, out, runtime.now);
     avisarProyecto(loaded, claves, out);
     return 0;
   } catch (error) {

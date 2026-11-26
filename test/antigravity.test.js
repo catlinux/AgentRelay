@@ -8,6 +8,8 @@ import { classifyExecutorError, parseQuotaReset } from '../src/executors/common.
 import { collectQuotas, formatReset, renderQuotas } from '../src/cuota.js';
 import { routeEntries } from '../src/router.js';
 import { DEFAULT_CONFIG } from '../src/config.js';
+import { crearCuenta } from '../src/cuentas.js';
+import { markCredentialInvalid } from '../src/quota-state.js';
 
 const config = (routing = {}) => ({ ...DEFAULT_CONFIG, executor: { ...DEFAULT_CONFIG.executor }, routing: { ...DEFAULT_CONFIG.routing, ...routing } });
 
@@ -54,6 +56,57 @@ test('cuota: muestra lo que queda y cuándo se renueva de cada IA gratuita', asy
   assert.match(text, /✖ semanal: queda 0 %, se renueva mar 20\/10 09:00/);
   assert.match(text, /Antigravity · cuenta de Google \(cupo de Gemini\)[^\n]*\/usage\n  ✔ sin agotar según AgentRelay/);
   assert.equal(formatReset('no es fecha', now), null);
+});
+
+test('cuota: etiqueta cada cuenta de ChatGPT como OpenAI n y muestra la sesión caducada sin fecha', async (t) => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'agentrelay-cuota-cuentas-'));
+  const previous = process.env.AGENTRELAY_HOME;
+  process.env.AGENTRELAY_HOME = home;
+  t.after(() => {
+    if (previous === undefined) delete process.env.AGENTRELAY_HOME; else process.env.AGENTRELAY_HOME = previous;
+    rmSync(home, { recursive: true, force: true });
+  });
+  crearCuenta('luna', 'cuenta-2', home);
+  crearCuenta('luna', 'cuenta-3', home);
+  const now = new Date(2026, 9, 17, 10, 0);
+  markCredentialInvalid('codex:chatgpt@cuenta-2', { home, now });
+  markCredentialInvalid('antigravity:gemini', { home, now });
+  const quotas = await collectQuotas({
+    config: config({ freeOrder: ['antigravity:auto'] }),
+    now,
+    readers: {
+      luna: async () => ({ ok: false, message: 'sin respuesta' }),
+      correo: (_servicio, cuenta) => (cuenta === 'principal' ? null : `${cuenta}@example.com`),
+    },
+  });
+  const lines = renderQuotas(quotas, now).split('\n');
+  assert.ok(lines.includes('OpenAI 1 · cuenta de ChatGPT (Codex) · principal — sin respuesta'));
+  assert.ok(lines.includes('OpenAI 2 · cuenta de ChatGPT (Codex) · cuenta-2@example.com — sin respuesta'));
+  assert.ok(lines.includes('OpenAI 3 · cuenta de ChatGPT (Codex) · cuenta-3@example.com — sin respuesta'));
+  assert.ok(lines.includes('  ✖ sesión caducada → agentrelay cuenta 2'));
+  assert.ok(lines.includes('  ✖ credencial no válida'));
+  assert.doesNotMatch(renderQuotas(quotas, now), /hasta null|NaN/);
+});
+
+test('cuota: con una sola cuenta de ChatGPT no añade el correo', async (t) => {
+  const home = mkdtempSync(path.join(os.tmpdir(), 'agentrelay-cuota-una-'));
+  const previous = process.env.AGENTRELAY_HOME;
+  process.env.AGENTRELAY_HOME = home;
+  t.after(() => {
+    if (previous === undefined) delete process.env.AGENTRELAY_HOME; else process.env.AGENTRELAY_HOME = previous;
+    rmSync(home, { recursive: true, force: true });
+  });
+  const quotas = await collectQuotas({
+    config: config({ freeOrder: [] }),
+    now: new Date(2026, 9, 17, 10, 0),
+    readers: {
+      luna: async () => ({ ok: true, plan: 'free', windows: [] }),
+      correo: () => 'no@debe.usarse',
+    },
+  });
+  const text = renderQuotas(quotas, new Date(2026, 9, 17, 10, 0));
+  assert.match(text, /^OpenAI 1 · cuenta de ChatGPT \(Codex\) — plan free$/m);
+  assert.doesNotMatch(text, /no@debe\.usarse/);
 });
 
 test('antigravity: argumentos, lectura del JSON final y grupo de cuota', async () => {
