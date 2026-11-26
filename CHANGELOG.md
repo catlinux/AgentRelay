@@ -59,6 +59,8 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ### Corregido
 
+- El test de `alternatives` sin Antigravity instalado ya no falla en Windows: espera la orden de instalación de cada sistema.
+
 - **Una sesión o clave caducada ya no bloquea la tarea si hay otra cuenta.** Se reconocen la sesión de ChatGPT caducada o revocada y el «Invalid credential» de OpenCode. Con dos o más cuentas, la que falla queda marcada como inutilizable (no caduca sola), se avisa de cómo rehacerla en `watch` y en el informe y el intento se repite con la siguiente, sin gastar reintentos. Con una sola cuenta se avisa y sigue el comportamiento habitual. Una cuenta de ChatGPT activa sin sesión ya no impide empezar si otra la tiene. Volver a iniciar sesión (`agentrelay cuenta <n>` o `agentrelay login`) borra la marca; `agentrelay orden` muestra «sesión caducada». Falta probarlo con una caducidad real.
 - El error real de OpenCode Go al acabarse el crédito («Go usage limit exceeded») no se reconocía como cuota agotada: se reintentaba como un fallo cualquiera en lugar de cambiar de cuenta o de IA.
 - **`agentrelay login opencode` en Windows** fallaba con `spawn opencode ENOENT` cuando OpenCode venía del PATH (shim `.cmd` de npm): ahora se lanza con la shell salvo que sea un `.exe`.

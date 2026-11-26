@@ -35,7 +35,11 @@ test('sin Antigravity instalado explica cómo instalarlo; con varias cuentas de 
   mkdirSync(path.join(home, 'cuentas', 'luna', 'cuenta-2'), { recursive: true });
   const hint = alternativesHint({ current: { type: 'codex', model: 'gpt-6-luna' }, config: {}, installed: { antigravity: false } });
   assert.match(hint, /Otra cuenta de ChatGPT para Luna: agentrelay cuenta/);
-  assert.match(hint, /install\.sh \| bash y conéctalo con agentrelay login antigravity/);
+  const instalador = process.platform === 'win32'
+    ? /irm https:\/\/antigravity\.google\/cli\/install\.ps1 \| iex/
+    : /curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash/;
+  assert.match(hint, instalador);
+  assert.match(hint, /y conéctalo con agentrelay login antigravity/);
   assert.doesNotMatch(hint, /agentrelay use antigravity/);
 });
 
