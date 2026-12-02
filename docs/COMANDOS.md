@@ -235,6 +235,8 @@ Ejemplos:
 
 - `agentrelay set timeout 1800`: Cambia el ajuste timeout a 1800.
 - `agentrelay set executor.type codex --local`: Cambia el ejecutor solo para este proyecto.
+- `agentrelay set revision-cruzada selective`: Activa la revisión cruzada solo en tareas complejas o cambios grandes.
+- `agentrelay set revisor claude`: Hace que Claude Code revise las tareas lanzadas desde Antigravity.
 
 ### `agentrelay unset`
 
