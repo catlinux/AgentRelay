@@ -27,16 +27,25 @@ function desiredEntry(platform) {
   return { matcher: MATCHER, hooks: [{ type: 'command', command: hookCommand(platform) }] };
 }
 
+// El SessionStart no lleva matcher: se ejecuta al abrir la sesión.
+function desiredSessionStartEntry(platform) {
+  return { hooks: [{ type: 'command', command: hookCommand(platform) }] };
+}
+
+function matchesCommand(entry, matcher) {
+  return entry.matcher === matcher && Array.isArray(entry.hooks) && entry.hooks.length === 1
+    && entry.hooks[0]?.type === 'command' && [hookCommand('win32'), hookCommand('linux')].includes(entry.hooks[0]?.command);
+}
+
 export function hookStatus(claudeDir) {
   const parsed = parseSettings(claudeDir);
   if (parsed.invalid) return 'invalid';
-  const entries = parsed.settings.hooks?.PreToolUse;
-  if (!Array.isArray(entries)) return 'missing';
-  const own = entries.find(isAgentRelay);
-  if (!own) return 'missing';
-  const equivalent = [hookCommand('win32'), hookCommand('linux')];
-  return own.matcher === MATCHER && Array.isArray(own.hooks) && own.hooks.length === 1
-    && own.hooks[0]?.type === 'command' && equivalent.includes(own.hooks[0]?.command) ? 'current' : 'outdated';
+  const hooks = parsed.settings.hooks;
+  if (!hooks || typeof hooks !== 'object' || Array.isArray(hooks)) return 'missing';
+  const pre = Array.isArray(hooks.PreToolUse) ? hooks.PreToolUse.find(isAgentRelay) : null;
+  const session = Array.isArray(hooks.SessionStart) ? hooks.SessionStart.find(isAgentRelay) : null;
+  if (!pre && !session) return 'missing';
+  return pre && session && matchesCommand(pre, MATCHER) && matchesCommand(session, undefined) ? 'current' : 'outdated';
 }
 
 function writeSettings(parsed) {
@@ -52,32 +61,51 @@ export function installHook(claudeDir) {
   if (!parsed.settings.hooks || typeof parsed.settings.hooks !== 'object' || Array.isArray(parsed.settings.hooks)) {
     return { action: 'skipped', reason: 'La clave hooks de settings.json no es un objeto; no se ha modificado.' };
   }
-  parsed.settings.hooks.PreToolUse ??= [];
-  if (!Array.isArray(parsed.settings.hooks.PreToolUse)) return { action: 'skipped', reason: 'La clave hooks.PreToolUse de settings.json no es una lista; no se ha modificado.' };
-  const entries = parsed.settings.hooks.PreToolUse;
-  const index = entries.findIndex(isAgentRelay);
-  if (index >= 0) {
-    const desired = desiredEntry(process.platform);
-    if (JSON.stringify(entries[index]) === JSON.stringify(desired)) return { action: 'unchanged' };
-    entries[index] = desired;
-    writeSettings(parsed);
-    return { action: 'updated' };
+  const hooks = parsed.settings.hooks;
+  for (const name of ['PreToolUse', 'SessionStart']) {
+    hooks[name] ??= [];
+    if (!Array.isArray(hooks[name])) return { action: 'skipped', reason: `La clave hooks.${name} de settings.json no es una lista; no se ha modificado.` };
   }
-  entries.push(desiredEntry(process.platform));
+  let added = false;
+  let changed = false;
+  for (const [name, desired] of [
+    ['PreToolUse', desiredEntry(process.platform)],
+    ['SessionStart', desiredSessionStartEntry(process.platform)],
+  ]) {
+    const entries = hooks[name];
+    const index = entries.findIndex(isAgentRelay);
+    if (index >= 0) {
+      if (JSON.stringify(entries[index]) === JSON.stringify(desired)) continue;
+      entries[index] = desired;
+    } else {
+      entries.push(desired);
+      added = true;
+    }
+    changed = true;
+  }
+  if (!changed) return { action: 'unchanged' };
   writeSettings(parsed);
-  return { action: hadFile ? 'added' : 'created' };
+  if (added) return { action: hadFile ? 'added' : 'created' };
+  return { action: 'updated' };
 }
 
 export function removeHook(claudeDir) {
   const parsed = parseSettings(claudeDir);
   if (parsed.invalid) return { removed: false };
-  const entries = parsed.settings.hooks?.PreToolUse;
-  if (!Array.isArray(entries)) return { removed: false };
-  const remaining = entries.filter((entry) => !isAgentRelay(entry));
-  if (remaining.length === entries.length) return { removed: false };
-  if (remaining.length) parsed.settings.hooks.PreToolUse = remaining;
-  else delete parsed.settings.hooks.PreToolUse;
-  if (Object.keys(parsed.settings.hooks).length === 0) delete parsed.settings.hooks;
+  const hooks = parsed.settings.hooks;
+  if (!hooks || typeof hooks !== 'object' || Array.isArray(hooks)) return { removed: false };
+  let removed = false;
+  for (const name of ['PreToolUse', 'SessionStart']) {
+    const entries = hooks[name];
+    if (!Array.isArray(entries)) continue;
+    const remaining = entries.filter((entry) => !isAgentRelay(entry));
+    if (remaining.length === entries.length) continue;
+    removed = true;
+    if (remaining.length) hooks[name] = remaining;
+    else delete hooks[name];
+  }
+  if (!removed) return { removed: false };
+  if (Object.keys(hooks).length === 0) delete parsed.settings.hooks;
   writeSettings(parsed);
   return { removed: true };
 }

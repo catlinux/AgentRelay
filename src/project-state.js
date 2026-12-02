@@ -7,6 +7,7 @@ import { isClean, pendingChanges } from './git.js';
 import { estadoCuentas } from './identidades.js';
 import { blockStatus, executorInstructionsNotice, PROJECT_BLOCK, projectBlockStatus } from './instructions.js';
 import { isOrphaned, lastActivityMs } from './orphans.js';
+import { leerNotas, leerTurno, nombreOrquestador } from './orquestador.js';
 import { runProcess } from './proc.js';
 import { listRunIds, loadState, workspaceDir } from './store.js';
 
@@ -87,6 +88,8 @@ export async function collectProjectState(root, { now = new Date() } = {}) {
       origin: loaded.origins['executor.type'] || 'defecto',
     },
     openaiAccounts,
+    turno: leerTurno(absoluteRoot),
+    notas: leerNotas(absoluteRoot, { limite: 10 }),
     instructions, runs: { total: allRuns.length, awaitingReview, running, interrupted, recent }, todo, next,
   };
 }
@@ -99,6 +102,19 @@ const dosDigitos = (value) => String(value).padStart(2, '0');
 // Fecha y hora locales con guion, sin Intl, para que el formato no dependa de la configuración regional.
 const fechaHora = (date) => `${dosDigitos(date.getDate())}-${dosDigitos(date.getMonth() + 1)}-${date.getFullYear()} ${dosDigitos(date.getHours())}:${dosDigitos(date.getMinutes())}`;
 const hora = (date) => `${dosDigitos(date.getHours())}:${dosDigitos(date.getMinutes())}`;
+// Día y mes con hora, para el turno y las notas.
+const fechaCorta = (value) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${dosDigitos(date.getDate())}-${dosDigitos(date.getMonth() + 1)} ${hora(date)}`;
+};
+
+function lineasTurno(turno) {
+  if (!turno) return ['Nadie tiene el turno.'];
+  const nombre = nombreOrquestador(turno.orquestador);
+  const desde = fechaCorta(turno.desde);
+  return [desde ? `${nombre} desde ${desde}` : nombre];
+}
 
 /** Texto del estado de una cuenta de `estadoCuentas`, sin la etiqueta (lo comparten `status` y `orden`). */
 export function textoEstadoCuenta(cuenta) {
@@ -121,6 +137,11 @@ export function renderProjectState(state) {
     ...(state.instructions.executorNotice ? [`- Instrucciones del ejecutor: ${state.instructions.executorNotice}`] : []),
     `- Ejecuciones: ${runs}`, '',
   ];
+  lines.push('## Turno', '', ...lineasTurno(state.turno), '', '## Registro de orquestadores', '');
+  if (state.notas?.length) {
+    for (const nota of state.notas) lines.push(`${fechaCorta(nota.at)} · ${nombreOrquestador(nota.orquestador)}: ${nota.texto}`);
+  } else lines.push('Sin notas. Deja una con agentrelay nota "…".');
+  lines.push('');
   if (state.openaiAccounts?.length) {
     lines.push('## Cuentas de OpenAI', '', ...state.openaiAccounts.map((cuenta) => `- ${cuenta.label}: ${cuenta.text}`), '');
   }

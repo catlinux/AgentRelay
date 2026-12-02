@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { collectProjectState, renderProjectState, writeProjectState } from '../src/project-state.js';
 import { PROJECT_BLOCK } from '../src/instructions.js';
 import { crearCuenta, quotaIdCuenta } from '../src/cuentas.js';
+import { anadirNota, soltarTurno, tomarTurno } from '../src/orquestador.js';
 import { markCredentialInvalid, markQuotaExhausted } from '../src/quota-state.js';
 import { createRunDir, ensureWorkspace, saveState } from '../src/store.js';
 import { git, makeRepo } from './helpers.js';
@@ -154,6 +155,39 @@ test('collectProjectState y ESTADO.md muestran el estado guardado de cada cuenta
     assert.equal(conCredencial.openaiAccounts[1].text, 'Sesión caducada → agentrelay cuenta openai 2');
     const written = await writeProjectState(repo.dir, { now });
     assert.match(readFileSync(written, 'utf8'), /## Cuentas de OpenAI\n\n- OpenAI 1: Disponible\n- OpenAI 2: Sesión caducada → agentrelay cuenta openai 2/);
+  } finally {
+    if (originalHome === undefined) delete process.env.AGENTRELAY_HOME;
+    else process.env.AGENTRELAY_HOME = originalHome;
+    repo.cleanup();
+  }
+});
+
+test('collectProjectState y ESTADO.md muestran el turno y el registro de orquestadores', async () => {
+  const repo = makeRepo();
+  const originalHome = process.env.AGENTRELAY_HOME;
+  process.env.AGENTRELAY_HOME = path.join(repo.dir, 'home');
+  try {
+    const now = new Date(2026, 10, 26, 11, 0);
+    const vacio = await collectProjectState(repo.dir, { now });
+    assert.equal(vacio.turno, null);
+    assert.deepEqual(vacio.notas, []);
+    assert.match(renderProjectState(vacio), /## Turno\n\nNadie tiene el turno\.\n\n## Registro de orquestadores\n\nSin notas\. Deja una con agentrelay nota "…"\.\n/);
+
+    tomarTurno(repo.dir, 'claude-code', { now: new Date(2026, 10, 26, 10, 0) });
+    anadirNota(repo.dir, 'Revisa el PR #12', { orquestador: 'antigravity', now: new Date(2026, 10, 26, 10, 5) });
+    anadirNota(repo.dir, 'Tests en verde', { orquestador: 'claude-code', now: new Date(2026, 10, 26, 10, 30) });
+    const state = await collectProjectState(repo.dir, { now });
+    assert.equal(state.turno.orquestador, 'claude-code');
+    assert.equal(state.notas.length, 2);
+    assert.match(
+      renderProjectState(state),
+      /## Turno\n\nClaude Code desde 26-11 10:00\n\n## Registro de orquestadores\n\n26-11 10:05 · Antigravity: Revisa el PR #12\n26-11 10:30 · Claude Code: Tests en verde\n/,
+    );
+
+    const written = await writeProjectState(repo.dir, { now });
+    assert.match(readFileSync(written, 'utf8'), /## Turno\n\nClaude Code desde 26-11 10:00/);
+    soltarTurno(repo.dir);
+    assert.match(renderProjectState(await collectProjectState(repo.dir, { now })), /## Turno\n\nNadie tiene el turno\./);
   } finally {
     if (originalHome === undefined) delete process.env.AGENTRELAY_HOME;
     else process.env.AGENTRELAY_HOME = originalHome;

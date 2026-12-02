@@ -20,7 +20,7 @@ import { applyBlockToFile, blockStatus, EXECUTOR_BLOCK, executorInstructionsNoti
 import { applyReview, DECISIONS, recheck, startRun } from './orchestrator.js';
 import {
   anadirNota, comprobarTurno, detectarOrquestador, leerNotas, leerTurno, nombreOrquestador,
-  registrarActividad, soltarTurno, tomarTurno,
+  registrarActividad, resumenRelevo, soltarTurno, tomarTurno,
 } from './orquestador.js';
 import { confirm } from './prompt.js';
 import { prepareRepository, scanFolder } from './prepare.js';
@@ -43,7 +43,7 @@ import { appendEvent } from './events.js';
 import { renderReport } from './report.js';
 import { pendingChanges } from './git.js';
 import { collectProjectState, refreshProjectState, renderProjectState, writeProjectState } from './project-state.js';
-import { hookDecision, projectUsesAgentRelay } from './hook.js';
+import { hookDecision, projectUsesAgentRelay, sessionStartOutput } from './hook.js';
 import { hookStatus, installHook, removeHook } from './claude-hook.js';
 import { clearCredentialInvalid, getQuotaState, isExhausted as quotaIsExhausted, lastQuotaEvent, loadQuota } from './quota-state.js';
 import { commandNames, renderCommandHelp } from './help.js';
@@ -159,6 +159,7 @@ const OPTIONS = {
   uninstall: { type: 'boolean' },
   'no-commands': { type: 'boolean' },
   'no-hook': { type: 'boolean' },
+  antigravity: { type: 'boolean' },
   'claude-dir': { type: 'string' },
   'with-config': { type: 'boolean' },
   project: { type: 'boolean' },
@@ -281,28 +282,68 @@ async function cmdRun(positionals, values) {
   return result;
 }
 
-async function cmdHook() {
+async function cmdHook(values = {}) {
+  let escrito = false;
   try {
     if (process.stdin.isTTY) return 0;
     const chunks = [];
     for await (const chunk of process.stdin) chunks.push(chunk);
     const input = Buffer.concat(chunks).toString('utf8');
-    if (!input.trim()) return 0;
-    const decision = hookDecision({
-      input,
-      now: Date.now(),
-      usesAgentRelay: projectUsesAgentRelay,
-      readMarker: (sessionId) => {
-        try { return readFileSync(path.join(os.tmpdir(), `agentrelay-hook-${sessionId}.txt`), 'utf8'); }
-        catch { return null; }
-      },
-      writeMarker: (sessionId, now) => writeFileSync(path.join(os.tmpdir(), `agentrelay-hook-${sessionId}.txt`), String(now)),
-    });
-    if (decision) process.stdout.write(`${JSON.stringify(decision)}\n`);
+    if (input.trim()) {
+      let event = null;
+      try { event = JSON.parse(input); } catch { event = null; }
+      // Claude Code envía hook_event_name; Antigravity, hookEventName.
+      if ((event?.hook_event_name ?? event?.hookEventName) === 'SessionStart') {
+        const formato = values.antigravity ? 'antigravity' : 'claude';
+        const output = sessionStartOutput({
+          input, formato,
+          usesAgentRelay: projectUsesAgentRelay,
+          resumen: (dir) => resumenRelevo(dir, formato === 'antigravity' ? 'antigravity' : 'claude-code', {
+            ejecucionesPorRevisar: ejecucionesPorRevisar(dir),
+          }),
+        });
+        if (output) {
+          process.stdout.write(`${JSON.stringify(output)}\n`);
+          escrito = true;
+        }
+      } else {
+        const decision = hookDecision({
+          input,
+          now: Date.now(),
+          usesAgentRelay: projectUsesAgentRelay,
+          readMarker: (sessionId) => {
+            try { return readFileSync(path.join(os.tmpdir(), `agentrelay-hook-${sessionId}.txt`), 'utf8'); }
+            catch { return null; }
+          },
+          writeMarker: (sessionId, now) => writeFileSync(path.join(os.tmpdir(), `agentrelay-hook-${sessionId}.txt`), String(now)),
+        });
+        if (decision) {
+          process.stdout.write(`${JSON.stringify(decision)}\n`);
+          escrito = true;
+        }
+      }
+    }
   } catch {
     // Un hook no debe interrumpir la herramienta que lo invocó.
   }
+  if (!escrito && values.antigravity) {
+    try { process.stdout.write('{}\n'); } catch { /* sin salida que escribir */ }
+  }
   return 0;
+}
+
+/** Ejecuciones pendientes de revisión, para el resumen del relevo. */
+function ejecucionesPorRevisar(root) {
+  const pendientes = [];
+  for (const id of listRunIds(root)) {
+    try {
+      const state = loadState(root, id);
+      if (state.status === 'awaiting_review') pendientes.push({ id, title: state.task?.title || '' });
+    } catch {
+      // Una ejecución sin estado legible no impide mostrar el resto del relevo.
+    }
+  }
+  return pendientes;
 }
 
 async function cmdShow(positionals, values) {
@@ -1576,7 +1617,7 @@ export async function main(argv, runtime = {}) {
   }
   const { values, positionals } = parsed;
   const [command, ...rest] = positionals;
-  if (command === 'hook') return cmdHook();
+  if (command === 'hook') return cmdHook(values);
   try { createOutput({ quiet: values.quiet, verbose: values.verbose }); }
   catch (error) { process.stderr.write(`${error.message}\n`); return 1; }
 

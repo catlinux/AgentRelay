@@ -33,6 +33,7 @@ test('installHook preserves settings, uses CRLF and is idempotent', () => {
     assert.deepEqual(parsed.hooks.PostToolUse, original.hooks.PostToolUse);
     assert.deepEqual(parsed.hooks.PreToolUse[0], original.hooks.PreToolUse[0]);
     assert.equal(parsed.hooks.PreToolUse.filter((entry) => entry.matcher === 'Edit|Write|MultiEdit').length, 1);
+    assert.deepEqual(parsed.hooks.SessionStart, [{ hooks: [{ type: 'command', command: hookCommand() }] }]);
     assert.deepEqual(installHook(dir), { action: 'unchanged' });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -47,6 +48,35 @@ test('installHook creates settings and invalid JSON is never changed', () => {
     assert.equal(installHook(dir).action, 'skipped');
     assert.deepEqual(removeHook(dir), { removed: false });
     assert.equal(readFileSync(settings(dir), 'utf8'), '{ broken');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('installHook añade el SessionStart del relevo sin tocar entradas ajenas', () => {
+  const dir = tempDir();
+  try {
+    const ajena = { matcher: 'startup', hooks: [{ type: 'command', command: 'other-start' }] };
+    writeFileSync(settings(dir), JSON.stringify({ hooks: { SessionStart: [ajena] } }));
+    assert.deepEqual(installHook(dir), { action: 'added' });
+    assert.equal(hookStatus(dir), 'current');
+    const parsed = JSON.parse(readFileSync(settings(dir), 'utf8'));
+    assert.deepEqual(parsed.hooks.SessionStart[0], ajena);
+    assert.equal(parsed.hooks.SessionStart.length, 2);
+    assert.equal(parsed.hooks.SessionStart[1].matcher, undefined);
+    assert.deepEqual(parsed.hooks.SessionStart[1].hooks, [{ type: 'command', command: hookCommand() }]);
+    assert.deepEqual(installHook(dir), { action: 'unchanged' });
+    assert.deepEqual(removeHook(dir), { removed: true });
+    const after = JSON.parse(readFileSync(settings(dir), 'utf8'));
+    assert.deepEqual(after, { hooks: { SessionStart: [ajena] } });
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('hookStatus exige las dos entradas del hook', () => {
+  const dir = tempDir();
+  try {
+    writeFileSync(settings(dir), JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Edit|Write|MultiEdit', hooks: [{ type: 'command', command: hookCommand() }] }] } }));
+    assert.equal(hookStatus(dir), 'outdated');
+    writeFileSync(settings(dir), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: hookCommand() }] }] } }));
+    assert.equal(hookStatus(dir), 'outdated');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
