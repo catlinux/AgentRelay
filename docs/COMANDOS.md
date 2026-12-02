@@ -455,7 +455,7 @@ Delega una tarea a un agente ejecutor. En el chat de Claude Code: `/ar:run`.
 agentrelay run <tarea.json | ->
 ```
 
-Lee una tarea JSON de un archivo o de la entrada estándar si indicas -. La tarea puede incluir los campos opcionales effort y model para fijar el esfuerzo y el modelo de esa ejecución. En Windows, guarda el JSON en un archivo temporal fuera del repositorio y pasa su ruta. La primera ejecución de cada día muestra además, al empezar y al terminar, el estado de las cuentas de ChatGPT (con --json, por la salida de errores).
+Lee una tarea JSON de un archivo o de la entrada estándar si indicas -. La tarea puede incluir los campos opcionales effort y model para fijar el esfuerzo y el modelo de esa ejecución, y executor para lanzarla con otro ejecutor (claude, antigravity, opencode o codex) sin pasar por el enrutado. En Windows, guarda el JSON en un archivo temporal fuera del repositorio y pasa su ruta. La primera ejecución de cada día muestra además, al empezar y al terminar, el estado de las cuentas de ChatGPT (con --json, por la salida de errores).
 
 | Opción | Qué hace |
 |---|---|
@@ -651,14 +651,15 @@ Ejemplos:
 Pregunta al otro orquestador en solo lectura.
 
 ```
-agentrelay consulta <antigravity|claude> [--model <modelo>] <pregunta…>
+agentrelay consulta <antigravity|claude> [--model <modelo>] [--diff <qué>] <pregunta…>
 ```
 
-Pregunta a Antigravity o a Claude Code sobre una copia temporal del repositorio, fuera de tu carpeta: incluye los cambios sin confirmar y se borra al terminar. El consultado trabaja en solo lectura y no puede cambiar nada, pero la consulta gasta la cuota de quien responde.
+Pregunta a Antigravity o a Claude Code sobre una copia temporal del repositorio, fuera de tu carpeta: incluye los cambios sin confirmar y se borra al terminar. El consultado trabaja en solo lectura y no puede cambiar nada, pero la consulta gasta la cuota de quien responde. Con --diff, el diff elegido va dentro del prompt (el consultado no puede ejecutar git) y se muestra el veredicto que devuelva. Sin contexto, el auditor solo ve el diff, así que dale en la pregunta los criterios y los archivos que debe mirar.
 
 | Opción | Qué hace |
 |---|---|
 | `--model <modelo>` | Modelo del consultado (por ejemplo, opus o claude-sonnet). |
+| `--diff <qué>` | Incluye en el prompt el diff de pendiente, de un id de ejecución, de un commit o de un rango A..B. |
 | `--json` | Imprime la respuesta y sus datos en JSON. |
 | `--cwd <dir>` | Indica el repositorio de trabajo. |
 
@@ -666,6 +667,8 @@ Ejemplos:
 
 - `agentrelay consulta antigravity "¿Ves algún riesgo en el diseño de src/router.js?"`: Pregunta a Antigravity sobre el estado actual del repositorio.
 - `agentrelay consulta claude --model opus "Revisa el plan de .agents/plans/x.PLAN.md"`: Pregunta a Claude Code con un modelo concreto.
+- `agentrelay consulta claude --diff pendiente "Audita los cambios pendientes de src/router.js: busca regresiones y casos sin cubrir"`: Pide a Claude Code que audite los cambios sin confirmar, con los criterios y el archivo a mirar.
+- `agentrelay consulta antigravity --diff HEAD~1..HEAD "Revisa el último commit"`: Audita el diff del último commit con Antigravity.
 
 ### `agentrelay recover`
 
