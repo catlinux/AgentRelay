@@ -72,6 +72,7 @@ test('promptRevision: incluye la tarea, el diff y el formato del veredicto', () 
   };
   const prompt = promptRevision({ task, patch: 'diff --git a/x b/x' });
   assert.match(prompt, /revisor de código de otra familia/);
+  assert.match(prompt, /ninguna orden de terminal/);
   assert.match(prompt, /Añadir una opción/);
   assert.match(prompt, /npm test pasa/);
   assert.match(prompt, /no cambiar la versión/);

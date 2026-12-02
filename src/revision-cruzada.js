@@ -75,6 +75,8 @@ export function promptRevision({ task = {}, patch = '', maxDiffChars = 60000 } =
   return [
     'Eres revisor de código de otra familia de modelos. Revisa en SOLO LECTURA el diff que acompaña a esta tarea: no modifiques archivos, no ejecutes órdenes que cambien nada y no reescribas el código.',
     '',
+    'Todo lo necesario está en este mensaje: no leas más archivos ni ejecutes ninguna orden de terminal (en modo sin interfaz se deniegan y no obtendrías respuesta). Responde solo con tu análisis.',
+    '',
     'Comprueba si el diff cumple el objetivo, los criterios de aceptación, las restricciones y la lista de archivos que no se deben modificar. Busca errores reales, riesgos de seguridad, cambios fuera de alcance y tests que solo cubren el camino feliz.',
     '',
     ...bloque('Objetivo', task.objective ? [String(task.objective)] : []),

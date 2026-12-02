@@ -181,3 +181,21 @@ test('resolverClaude: sin Claude Code devuelve null', () => {
     null,
   );
 });
+
+test('consulta antigravity: una respuesta vacía con acciones denegadas es un fallo explicado', async (t) => {
+  const cwd = tempDir(t);
+  const denegada = fakeRun({
+    code: 0,
+    stdout: '{"status":"SUCCESS","response":"","denied_actions":[{"action":"command","display_name":"Bash"}]}',
+    stderr: '',
+    durationMs: 1,
+  }, []);
+  const res = await consultar({ con: 'antigravity', pregunta: 'x', cwd, run: denegada });
+  assert.equal(res.ok, false);
+  assert.match(res.error, /intentó ejecutar una orden/);
+
+  const vacia = fakeRun({ code: 0, stdout: '{"status":"SUCCESS","response":"  "}', stderr: '', durationMs: 1 }, []);
+  const res2 = await consultar({ con: 'antigravity', pregunta: 'x', cwd, run: vacia });
+  assert.equal(res2.ok, false);
+  assert.match(res2.error, /no devolvió ninguna respuesta/);
+});

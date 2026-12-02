@@ -98,6 +98,7 @@ export function parseOutput(output) {
     status: result?.status ?? null,
     text: typeof result?.response === 'string' ? result.response : '',
     turns: result?.num_turns ?? null,
+    denied: Array.isArray(result?.denied_actions) ? result.denied_actions.length : 0,
     error: result?.error?.message ?? result?.error ?? null,
     usage: result ? {
       inputTokens: usage.input_tokens, outputTokens: usage.output_tokens, cacheReadTokens: usage.cache_read_tokens,

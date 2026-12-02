@@ -150,8 +150,9 @@ export async function consultar({
 
     if (con === 'antigravity') {
       const salida = parseOutput(res.stdout);
-      const ok = res.code === 0 && salida.status === 'SUCCESS';
-      const error = ok ? null : (salida.error
+      const vacia = res.code === 0 && salida.status === 'SUCCESS' && !salida.text.trim();
+      const ok = res.code === 0 && salida.status === 'SUCCESS' && !vacia;
+      const error = ok ? null : (vacia ? (salida.denied ? 'Antigravity intentó ejecutar una orden, se denegó por no haber interfaz y no devolvió respuesta' : 'Antigravity no devolvió ninguna respuesta') : salida.error
         || (salida.status && salida.status !== 'SUCCESS' ? `estado ${salida.status}` : `El ejecutor terminó con código ${res.code}`));
       return { ok, texto: salida.text, error, usage: salida.usage, durationMs };
     }
