@@ -1,6 +1,6 @@
 # AgentRelay: todos los comandos
 
-Referencia completa de los comandos de `agentrelay`, con ejemplos. Para entender qué es AgentRelay, lee antes la [guía corta](GUIA.md); el detalle de la configuración está en el [manual](MANUAL.md).
+Referencia completa de los comandos de `agentrelay`, con ejemplos. Para entender qué es AgentRelay, lee antes la [guía corta](GUIA.md); el esquema general del sistema está en [FUNCIONAMIENTO.md](FUNCIONAMIENTO.md) y el detalle de la configuración, en el [manual](MANUAL.md).
 
 - **En Windows** (PowerShell o cmd) escribe `agentrelay.cmd` en lugar de `agentrelay`.
 - **En el chat de Claude Code** cada comando tiene su versión `/ar:<comando>` con los mismos argumentos (salvo `watch`). Los que cambian algo (`setup`, `init`, `start`, `update`) piden `--yes` en el chat.
@@ -11,6 +11,7 @@ Referencia completa de los comandos de `agentrelay`, con ejemplos. Para entender
 | Quiero… | Comando |
 |---|---|
 | Dejar AgentRelay listo en un equipo nuevo | `agentrelay setup` |
+| Preparar Antigravity como orquestador | `agentrelay setup --antigravity` |
 | Actualizar AgentRelay | `agentrelay update --yes` |
 | Conectar la cuenta de ChatGPT (Luna) | `agentrelay login` |
 | Conectar la cuenta de Google (Antigravity) | `agentrelay login antigravity` |
@@ -22,6 +23,9 @@ Referencia completa de los comandos de `agentrelay`, con ejemplos. Para entender
 | Usar siempre una IA concreta | `agentrelay use antigravity` · `agentrelay use codex` |
 | Comprobar que todo está bien | `agentrelay doctor` |
 | Ver lo que hace el ejecutor en directo | `agentrelay watch` (en otra terminal) |
+| Dejar una nota al otro orquestador | `agentrelay nota "…"` |
+| Ver o tomar el turno | `agentrelay turno` |
+| Preguntar al otro orquestador | `agentrelay consulta antigravity "…"` |
 
 ## Primeros pasos en un equipo
 
@@ -42,8 +46,8 @@ Después, en cada proyecto: `agentrelay start` (o pídeselo a Claude Code). Tras
 Con el enrutado activo (`routing auto`) cada tarea empieza por la primera IA disponible:
 
 1. **Luna** con tu cuenta de ChatGPT (gratis, con una cuota que se renueva sola).
-2. **Antigravity con Gemini** y 3. **Antigravity con Claude Sonnet 4.6**, con tu cuenta de Google (gratis; cada uno con su propio cupo semanal).
-4. **La IA de pago** (por defecto DeepSeek V4.1 Flash de OpenCode Go). Si también falla, la tarea se detiene y se te pregunta qué hacer.
+2. **Antigravity con Gemini**, con tu cuenta de Google (gratis, con su propio cupo semanal). Con `agentrelay orden plan pro` se añade Claude Sonnet 5.5 con el cupo de la suscripción Google AI Pro.
+3. **La IA de pago** (por defecto DeepSeek V4.1 Flash de OpenCode Go). Si también falla, la tarea se detiene y se te pregunta qué hacer.
 
 `agentrelay cuota` dice cuánto queda de Luna (porcentaje y hora de renovación, sin gastar peticiones) y si Antigravity está agotada; el porcentaje exacto de Antigravity solo se ve con `/usage` dentro de `agy`. Puedes añadir hasta tres cuentas de ChatGPT (OpenAI 1/2/3): se usa siempre la primera con cuota y solo con todas agotadas se pasa a la siguiente IA. Las sesiones de OpenCode y Antigravity nunca se tocan. Estados y condiciones de OpenAI (léelas antes): [manual](MANUAL.md#varias-cuentas-de-chatgpt-openai-123).
 
@@ -81,7 +85,7 @@ Instala las instrucciones globales y los comandos de Claude Code. En el chat de 
 agentrelay setup [opciones]
 ```
 
-Añade las instrucciones globales de AgentRelay a Claude Code y, por defecto, instala comandos y el hook de delegación. Ofrece conectar la cuenta de ChatGPT. También puede retirar la instalación o instalar ejecutores opcionales.
+Añade las instrucciones globales de AgentRelay a Claude Code y, por defecto, instala comandos y el hook de delegación. Ofrece conectar la cuenta de ChatGPT. También puede retirar la instalación o instalar ejecutores opcionales. Con `--antigravity-dir <dir>` puedes indicar otra carpeta de configuración de Antigravity (por defecto, ~/.gemini/config).
 
 | Opción | Qué hace |
 |---|---|
@@ -91,6 +95,7 @@ Añade las instrucciones globales de AgentRelay a Claude Code y, por defecto, in
 | `--yes` | Aplica sin pedir confirmación. |
 | `--login` | Conecta la cuenta de ChatGPT sin preguntar. |
 | `--executors <lista>` | Instala ejecutores opcionales separados por comas. |
+| `--antigravity` | Prepara solo Antigravity como orquestador en ~/.gemini/config. |
 | `--claude-dir <dir>` | Indica el directorio .claude; por defecto, ~/.claude. |
 | `--cwd <dir>` | Indica el directorio del proyecto al cargar la configuración. |
 | `--config <archivo>` | Usa un archivo de configuración alternativo. |
@@ -99,6 +104,7 @@ Ejemplos:
 
 - `agentrelay setup`: Instala las instrucciones y la integración predeterminada de Claude Code.
 - `agentrelay setup --no-hook`: Instala sin añadir el hook de delegación.
+- `agentrelay setup --antigravity`: Prepara Antigravity como orquestador (instrucciones, skill y hook).
 - `agentrelay setup --uninstall --yes`: Retira la integración sin pedir confirmación.
 
 ### `agentrelay start`
@@ -594,6 +600,72 @@ Ejemplos:
 
 - `agentrelay status`: Muestra el estado del proyecto.
 - `agentrelay status --write`: Actualiza el archivo de estado y muestra el resumen.
+
+### `agentrelay nota`
+
+Guarda una nota para el otro orquestador. En el chat de Claude Code: `/ar:nota`.
+
+```
+agentrelay nota <texto…>
+agentrelay nota [--json]
+```
+
+Guarda una nota compartida entre orquestadores (Claude Code y Antigravity) en el proyecto. Sin texto, muestra las diez últimas notas del relevo.
+
+| Opción | Qué hace |
+|---|---|
+| `--json` | Imprime las últimas notas en JSON. |
+| `--cwd <dir>` | Indica el repositorio de trabajo. |
+
+Ejemplos:
+
+- `agentrelay nota "La segunda parte queda pendiente de revisión"`: Guarda una nota para el otro orquestador.
+- `agentrelay nota`: Muestra las diez últimas notas.
+
+### `agentrelay turno`
+
+Muestra, toma o libera el turno entre orquestadores. En el chat de Claude Code: `/ar:turno`.
+
+```
+agentrelay turno
+agentrelay turno tomar
+agentrelay turno soltar
+```
+
+El turno indica qué orquestador está trabajando. Al delegar una tarea o registrar una revisión, run y review respetan el turno reciente del otro orquestador. tomar solo funciona desde Claude Code o Antigravity (o con AGENTRELAY_ORQUESTADOR); soltar lo deja libre.
+
+| Opción | Qué hace |
+|---|---|
+| `tomar` | Toma el turno para el orquestador actual. |
+| `soltar` | Deja el turno libre. |
+| `--cwd <dir>` | Indica el repositorio de trabajo. |
+
+Ejemplos:
+
+- `agentrelay turno`: Muestra quién tiene el turno y la última actividad.
+- `agentrelay turno tomar`: Toma el turno para este orquestador.
+- `agentrelay turno soltar`: Libera el turno.
+
+### `agentrelay consulta`
+
+Pregunta al otro orquestador en solo lectura.
+
+```
+agentrelay consulta <antigravity|claude> [--model <modelo>] <pregunta…>
+```
+
+Pregunta a Antigravity o a Claude Code sobre una copia temporal del repositorio, fuera de tu carpeta: incluye los cambios sin confirmar y se borra al terminar. El consultado trabaja en solo lectura y no puede cambiar nada, pero la consulta gasta la cuota de quien responde.
+
+| Opción | Qué hace |
+|---|---|
+| `--model <modelo>` | Modelo del consultado (por ejemplo, opus o claude-sonnet). |
+| `--json` | Imprime la respuesta y sus datos en JSON. |
+| `--cwd <dir>` | Indica el repositorio de trabajo. |
+
+Ejemplos:
+
+- `agentrelay consulta antigravity "¿Ves algún riesgo en el diseño de src/router.js?"`: Pregunta a Antigravity sobre el estado actual del repositorio.
+- `agentrelay consulta claude --model opus "Revisa el plan de .agents/plans/x.PLAN.md"`: Pregunta a Claude Code con un modelo concreto.
 
 ### `agentrelay recover`
 
