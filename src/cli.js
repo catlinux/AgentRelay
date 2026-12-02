@@ -18,6 +18,10 @@ import { CATALOG, executorsDir, getCatalogEntry, installExecutor, isInstalled } 
 import { commitAll, commitPaths, isClean, isIgnored, repoRoot } from './git.js';
 import { applyBlockToFile, blockStatus, EXECUTOR_BLOCK, executorInstructionsNotice, GLOBAL_BLOCK, hasExecutorBlock, projectBlockStatus, projectRulesForExecutor, globalInstructionsPath, initExplanation, PROJECT_BLOCK, removeBlockFromFile, setupExplanation } from './instructions.js';
 import { applyReview, DECISIONS, recheck, startRun } from './orchestrator.js';
+import {
+  anadirNota, comprobarTurno, detectarOrquestador, leerNotas, leerTurno, nombreOrquestador,
+  registrarActividad, soltarTurno, tomarTurno,
+} from './orquestador.js';
 import { confirm } from './prompt.js';
 import { prepareRepository, scanFolder } from './prepare.js';
 import { formatEvent, supportsLinks, useColor } from './events.js';
@@ -65,6 +69,8 @@ Uso:
   agentrelay start [--yes]          Prepara el proyecto y deja todo listo para trabajar
   agentrelay recover [id]           Recupera ejecuciones interrumpidas
   agentrelay watch [id]             Sigue en directo una ejecución (sin id, sigue todas las nuevas)
+  agentrelay nota [texto]           Guarda una nota para el otro orquestador (sin texto, lista las últimas)
+  agentrelay turno [tomar|soltar]   Muestra, toma o libera el turno entre orquestadores
   agentrelay cuota [--json]         Cuánto queda de cada IA gratuita y cuándo se renueva
   agentrelay cuenta [openai [<número>] | nueva openai | quitar openai <número>]
                                     Varias cuentas gratuitas de Luna (OpenCode no se toca)
@@ -246,7 +252,15 @@ async function cmdRun(positionals, values) {
   };
   mostrarResumen();
   const onEvent = eventPrinter(values, root);
-  const state = await startRun({ root, task, config, allowDirty: values['allow-dirty'], onEvent });
+  const quien = detectarOrquestador();
+  const turno = comprobarTurno(root, quien);
+  if (!turno.ok) throw new Error(turno.mensaje);
+  let state;
+  try {
+    state = await startRun({ root, task, config, allowDirty: values['allow-dirty'], onEvent, orchestrator: quien });
+  } finally {
+    registrarActividad(root, quien);
+  }
   const lastAttempt = state.attempts[state.attempts.length - 1];
   if (!values.json && lastAttempt && !lastAttempt.report) {
     process.stderr.write('[aviso] El ejecutor no devolvió el informe estructurado; revisa el diff y las validaciones.\n');
@@ -304,9 +318,13 @@ async function cmdReview(positionals, values) {
   let feedback = values.feedback || '';
   if (values['feedback-file']) feedback = readFileSync(path.resolve(values['feedback-file']), 'utf8');
   const onEvent = eventPrinter(values, root);
+  const quien = detectarOrquestador();
+  const turno = comprobarTurno(root, quien);
+  if (!turno.ok) throw new Error(turno.mensaje);
   const state = await applyReview({
-    root, id: positionals[0], decision: values.decision, feedback, force: values.force, onEvent,
+    root, id: positionals[0], decision: values.decision, feedback, force: values.force, onEvent, by: quien,
   });
+  registrarActividad(root, quien);
   if (values.verbose) {
     const { config, sources } = loadConfig({ cwd: root, configPath: values.config });
     printAttemptDetails(state, root, config);
@@ -336,11 +354,77 @@ async function cmdList(values) {
   const runs = listRunIds(root).map((id) => {
     const s = loadState(root, id);
     const orphaned = isOrphaned(s, { lastEventMs: lastActivityMs(root, id) });
-    return { id, status: orphaned ? 'running (¿interrumpida?)' : s.status, attempts: s.attempts.length, title: s.task.title };
+    const orchestrator = s.orchestrator ?? 'terminal';
+    return {
+      id, status: orphaned ? 'running (¿interrumpida?)' : s.status, orchestrator,
+      attempts: s.attempts.length, title: s.task.title,
+    };
   });
   if (values.json) process.stdout.write(`${JSON.stringify(runs, null, 2)}\n`);
   else if (!runs.length) process.stdout.write('No hay ejecuciones.\n');
-  else for (const r of runs) process.stdout.write(`${r.id}  ${r.status.padEnd(16)} intentos ${r.attempts}  ${r.title}\n`);
+  else for (const r of runs) {
+    const nombre = nombreOrquestador(r.orchestrator);
+    process.stdout.write(`${r.id}  ${r.status.padEnd(16)} ${nombre.padEnd(12)} intentos ${r.attempts}  ${r.title}\n`);
+  }
+  return 0;
+}
+
+const dosDigitos = (n) => String(n).padStart(2, '0');
+const diaMesCorto = (date) => `${dosDigitos(date.getDate())}-${dosDigitos(date.getMonth() + 1)}`;
+const horaCorta = (date) => `${dosDigitos(date.getHours())}:${dosDigitos(date.getMinutes())}`;
+
+function lineaTurno(turno) {
+  const desde = new Date(turno.desde);
+  const actividad = new Date(turno.actividad);
+  const minutos = Number.isFinite(actividad.getTime()) ? Math.max(0, Math.floor((Date.now() - actividad.getTime()) / 60000)) : 0;
+  return `Turno: ${nombreOrquestador(turno.orquestador)} desde ${diaMesCorto(desde)} ${horaCorta(desde)} · última actividad hace ${minutos} min`;
+}
+
+async function cmdNota(positionals, values) {
+  const root = await resolveRoot(values);
+  const texto = positionals.join(' ').trim();
+  if (texto) {
+    const quien = detectarOrquestador();
+    anadirNota(root, texto, { orquestador: quien });
+    registrarActividad(root, quien);
+    process.stdout.write(`Nota guardada (${nombreOrquestador(quien)}).\n`);
+    return 0;
+  }
+  const notas = leerNotas(root);
+  if (values.json) {
+    process.stdout.write(`${JSON.stringify(notas, null, 2)}\n`);
+    return 0;
+  }
+  if (!notas.length) {
+    process.stdout.write('No hay notas.\n');
+    return 0;
+  }
+  for (const nota of notas) {
+    const fecha = new Date(nota.at);
+    process.stdout.write(`${diaMesCorto(fecha)} ${horaCorta(fecha)} · ${nombreOrquestador(nota.orquestador)}: ${nota.texto}\n`);
+  }
+  return 0;
+}
+
+async function cmdTurno(positionals, values) {
+  const root = await resolveRoot(values);
+  const accion = positionals[0];
+  const quien = detectarOrquestador();
+  if (accion === 'tomar') {
+    if (quien === 'terminal') {
+      throw new Error('Solo un orquestador (Claude Code o Antigravity) puede tomar el turno; usa AGENTRELAY_ORQUESTADOR para indicarlo.');
+    }
+    process.stdout.write(`${lineaTurno(tomarTurno(root, quien))}\n`);
+    return 0;
+  }
+  if (accion === 'soltar') {
+    soltarTurno(root);
+    process.stdout.write('Turno liberado.\n');
+    return 0;
+  }
+  if (accion) throw new Error('Uso: agentrelay turno [tomar|soltar]');
+  const turno = leerTurno(root);
+  process.stdout.write(turno ? `${lineaTurno(turno)}\n` : 'Nadie tiene el turno.\n');
   return 0;
 }
 
@@ -1569,6 +1653,8 @@ export async function main(argv, runtime = {}) {
       case 'status': return await cmdStatus(values);
       case 'recover': return await cmdRecover(rest, values);
       case 'watch': return await cmdWatch(rest, values);
+      case 'nota': return await cmdNota(rest, values);
+      case 'turno': return await cmdTurno(rest, values);
       case 'doctor': return await cmdDoctor(values);
       case 'update': return await cmdUpdate(values);
       case 'config': return await cmdConfig(rest, values, migrationResult);

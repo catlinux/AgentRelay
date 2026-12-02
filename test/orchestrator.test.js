@@ -12,10 +12,10 @@ import { baseTask, fakePlan, git, makeRepo, testConfig } from './helpers.js';
 const GOOD = { write: { 'hello.txt': 'hi\n' } };
 const BAD = { write: { 'hello.txt': 'bye\n' } };
 
-async function run(repo, { task = {}, config = {}, plan, allowDirty } = {}) {
+async function run(repo, { task = {}, config = {}, plan, allowDirty, orchestrator } = {}) {
   fakePlan(repo, plan);
   return startRun({
-    root: repo.dir, task: normalizeTask(baseTask(task)), config: testConfig(config), allowDirty,
+    root: repo.dir, task: normalizeTask(baseTask(task)), config: testConfig(config), allowDirty, orchestrator,
   });
 }
 
@@ -215,6 +215,28 @@ test('rechaza un repositorio con cambios salvo --allow-dirty', async () => {
     assert.deepEqual(state.baseline.pendingAtStart, ['?? pending.txt']);
   } finally {
     repo.cleanup();
+  }
+});
+
+test('guarda el orquestador que lanza la ejecución y el que la revisa', async () => {
+  const repo = makeRepo();
+  const otro = makeRepo();
+  try {
+    const state = await run(repo, { plan: { implement: GOOD }, orchestrator: 'claude-code' });
+    assert.equal(state.orchestrator, 'claude-code');
+    const defaultState = await run(otro, { plan: { implement: GOOD } });
+    assert.equal(defaultState.orchestrator, 'terminal');
+
+    const dir = runDir(repo.dir, state.id);
+    assert.match(readFileSync(path.join(dir, 'report.md'), 'utf8'), /^## Orquestación$/m);
+    assert.match(readFileSync(path.join(dir, 'report.md'), 'utf8'), /^\*\*Orquestador:\*\* Claude Code$/m);
+
+    const reviewed = await applyReview({ root: repo.dir, id: state.id, decision: 'accept', by: 'antigravity' });
+    assert.equal(reviewed.reviews.at(-1).by, 'antigravity');
+    assert.match(readFileSync(path.join(dir, 'report.md'), 'utf8'), /## Revisiones\n\n- \d{2}-\d{2} \d{2}:\d{2} · accept · Antigravity/);
+  } finally {
+    repo.cleanup();
+    otro.cleanup();
   }
 });
 

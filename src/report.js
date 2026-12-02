@@ -1,5 +1,7 @@
 // Informe en Markdown de una ejecución, pensado para la revisión del orquestador.
 
+import { nombreOrquestador } from './orquestador.js';
+
 const STATUS_LABELS = {
   running: 'en curso',
   interrupted: 'interrumpida',
@@ -63,6 +65,23 @@ function fmtClock(value) {
   return Number.isFinite(at.getTime())
     ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
     : '--:--';
+}
+
+function fmtDay(value) {
+  const at = new Date(value);
+  return Number.isFinite(at.getTime())
+    ? `${String(at.getDate()).padStart(2, '0')}-${String(at.getMonth() + 1).padStart(2, '0')}`
+    : '--/--';
+}
+
+function reviewsSection(reviews) {
+  const lines = reviews.map((review) => {
+    const parts = [`${fmtDay(review.at)} ${fmtClock(review.at)}`, review.decision];
+    if (review.by) parts.push(nombreOrquestador(review.by));
+    if (review.feedback) parts.push(review.feedback);
+    return `- ${parts.join(' · ')}`;
+  });
+  return `## Revisiones\n\n${lines.join('\n')}`;
 }
 
 /** Avisos y cambios de cuenta, con el mismo texto que muestra `agentrelay watch`. */
@@ -150,6 +169,7 @@ export function renderReport(state, patch = '', { maxDiffChars = 60000 } = {}) {
   return `# AgentRelay · ejecución ${state.id}
 
 ${fullBillingNotice ? `${fullBillingNotice}\n\n` : ''}**Estado:** ${STATUS_LABELS[state.status] ?? state.status}
+**Orquestador:** ${nombreOrquestador(state.orchestrator ?? 'terminal')}
 ${state.statusReasons?.length ? `\n**Motivos:**\n${list(state.statusReasons)}\n` : ''}
 ## Tarea
 
@@ -166,7 +186,7 @@ ${task.references?.length ? `\n**Guías de referencia:** ${task.references.map((
 - Ejecutor: ${state.route ? `enrutado automático · empezó con ${state.route.first} · ahora ${state.route.current?.key ?? '-'}` : `${executor.type} · ${[executor.provider, executor.model].filter(Boolean).join('/') || 'modelo por defecto del ejecutor'}`}
 - Self-review: ${selfReviewLine(state)}
 
-${state.route ? `${routeSection(state.route, state.attempts)}\n\n` : ''}${state.accountSwitches?.length || state.accountWarnings?.length ? `${cuentasSection(state)}\n\n` : ''}## Intentos
+${state.route ? `${routeSection(state.route, state.attempts)}\n\n` : ''}${state.accountSwitches?.length || state.accountWarnings?.length ? `${cuentasSection(state)}\n\n` : ''}${state.reviews?.length ? `${reviewsSection(state.reviews)}\n\n` : ''}## Intentos
 
 ${attemptsTable(state.attempts)}
 

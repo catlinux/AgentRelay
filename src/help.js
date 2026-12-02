@@ -147,6 +147,34 @@ const COMMANDS = {
       ['agentrelay watch <id>', 'Sigue en directo una ejecución concreta.'],
     ],
   },
+  nota: {
+    summary: 'Guarda una nota para el otro orquestador.',
+    usage: ['agentrelay nota <texto…>', 'agentrelay nota [--json]'],
+    description: 'Guarda una nota compartida entre orquestadores (Claude Code y Antigravity) en el proyecto. Sin texto, muestra las diez últimas notas del relevo.',
+    options: [
+      ['--json', 'Imprime las últimas notas en JSON.'],
+      ['--cwd <dir>', 'Indica el repositorio de trabajo.'],
+    ],
+    examples: [
+      ['agentrelay nota "La segunda parte queda pendiente de revisión"', 'Guarda una nota para el otro orquestador.'],
+      ['agentrelay nota', 'Muestra las diez últimas notas.'],
+    ],
+  },
+  turno: {
+    summary: 'Muestra, toma o libera el turno entre orquestadores.',
+    usage: ['agentrelay turno', 'agentrelay turno tomar', 'agentrelay turno soltar'],
+    description: 'El turno indica qué orquestador está trabajando. Al delegar una tarea o registrar una revisión, run y review respetan el turno reciente del otro orquestador. tomar solo funciona desde Claude Code o Antigravity (o con AGENTRELAY_ORQUESTADOR); soltar lo deja libre.',
+    options: [
+      ['tomar', 'Toma el turno para el orquestador actual.'],
+      ['soltar', 'Deja el turno libre.'],
+      ['--cwd <dir>', 'Indica el repositorio de trabajo.'],
+    ],
+    examples: [
+      ['agentrelay turno', 'Muestra quién tiene el turno y la última actividad.'],
+      ['agentrelay turno tomar', 'Toma el turno para este orquestador.'],
+      ['agentrelay turno soltar', 'Libera el turno.'],
+    ],
+  },
   doctor: {
     summary: 'Comprueba el entorno y puede aplicar arreglos seguros.',
     usage: ['agentrelay doctor [--fix]'],

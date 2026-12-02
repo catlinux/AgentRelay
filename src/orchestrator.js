@@ -564,7 +564,7 @@ async function preflight(config) {
 }
 
 /** Inicia una ejecución nueva para una tarea. */
-export async function startRun({ root, task, config, allowDirty = false, onEvent }) {
+export async function startRun({ root, task, config, allowDirty = false, onEvent, orchestrator = 'terminal' }) {
   // Las guías de "references" se comprueban antes de gastar nada: una ruta mal escrita es un error del orquestador.
   // Solo archivos del propio repositorio: una guía fuera de él (../, ruta absoluta) haría leer al ejecutor archivos ajenos.
   const outside = (task.references ?? []).filter((file) => {
@@ -593,6 +593,7 @@ export async function startRun({ root, task, config, allowDirty = false, onEvent
   const state = {
     id,
     agentrelayVersion: VERSION,
+    orchestrator: orchestrator ?? 'terminal',
     status: 'running',
     pid: process.pid,
     host: os.hostname(),
@@ -635,7 +636,7 @@ async function guard(root, state, fn) {
 }
 
 /** Registra la decisión del orquestador sobre una ejecución. */
-export async function applyReview({ root, id, decision, feedback = '', force = false, onEvent }) {
+export async function applyReview({ root, id, decision, feedback = '', force = false, onEvent, by = 'terminal' }) {
   if (!DECISIONS.includes(decision)) throw new Error(`Decisión no válida: ${decision} (${DECISIONS.join(' | ')})`);
   const state = loadState(root, id);
   if (FINAL_STATUSES.includes(state.status)) throw new Error(`La ejecución ${id} ya está cerrada (${state.status})`);
@@ -643,7 +644,7 @@ export async function applyReview({ root, id, decision, feedback = '', force = f
   if (state.status === 'interrupted' && !['fix', 'reject', 'accept', 'escalate'].includes(decision)) throw new Error(`La ejecución ${id} está interrumpida`);
 
   const ctx = context(root, state, onEvent);
-  const review = { at: new Date().toISOString(), decision, feedback: feedback || null };
+  const review = { at: new Date().toISOString(), decision, feedback: feedback || null, by: by ?? 'terminal' };
   if (decision === 'fix') {
     if (!feedback.trim()) throw new Error('La decisión "fix" necesita --feedback con los problemas a corregir');
     if (state.retriesUsed >= state.policy.maxRetries && !force) {
