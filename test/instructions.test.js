@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import {
-  applyBlockToFile, END_MARK, GLOBAL_BLOCK, globalInstructionsPath,
+  applyBlockToFile, END_MARK, GLOBAL_BLOCK, GLOBAL_BLOCK_ANTIGRAVITY, globalInstructionsPath,
   PROJECT_BLOCK, removeBlock, removeBlockFromFile, START_MARK, upsertBlock,
 } from '../src/instructions.js';
 
@@ -17,11 +17,24 @@ test('bloques: GLOBAL_BLOCK y PROJECT_BLOCK tienen las marcas y el contenido', (
   assert.ok(GLOBAL_BLOCK.includes('agentrelay init'));
   assert.ok(GLOBAL_BLOCK.includes('### Triaje en cada petición'));
   assert.ok(GLOBAL_BLOCK.includes('/model'));
+  assert.ok(GLOBAL_BLOCK.includes('agentrelay consulta antigravity'));
   assert.ok(PROJECT_BLOCK.startsWith(`${START_MARK}\n`));
   assert.ok(PROJECT_BLOCK.endsWith(`\n${END_MARK}`));
   assert.ok(PROJECT_BLOCK.includes('## Delegación con AgentRelay'));
   assert.ok(PROJECT_BLOCK.includes('el configurado en AgentRelay'));
   assert.ok(PROJECT_BLOCK.includes('agentrelay run -'));
+  assert.ok(PROJECT_BLOCK.includes('**Varios orquestadores:**'));
+});
+
+test('GLOBAL_BLOCK_ANTIGRAVITY tiene el contenido y las marcas', () => {
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.startsWith(`${START_MARK}\n`));
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.endsWith(`\n${END_MARK}`));
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.includes('## AgentRelay'));
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.includes('agentrelay.cmd'));
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.includes('skill `agentrelay`'));
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.includes('agentrelay consulta claude'));
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.includes('### Triaje en cada petición'));
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.includes('selector de modelo de Antigravity'));
 });
 
 test('upsertBlock: created con texto vacío o solo espacios', () => {

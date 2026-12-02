@@ -17,6 +17,7 @@ export const GLOBAL_BLOCK = [
   '',
   '- En un proyecto sin el bloque de AgentRelay en su `AGENTS.md` o `CLAUDE.md`, pregunta al usuario antes de ejecutar `agentrelay init` (con `--yes` si el directorio no es un repositorio git).',
   '- Las instrucciones detalladas de uso están en el bloque de AgentRelay del proyecto; ejecuta `agentrelay --help` si necesitas recordar los comandos.',
+  '- Puede haber otro orquestador (Antigravity) en el mismo proyecto: al empezar, mira `agentrelay status` y sus notas (`agentrelay nota`); si el turno es suyo y reciente, pregunta al usuario antes de `agentrelay turno tomar`. Antes de terminar o de ceder el trabajo, deja una nota con lo hecho, lo decidido y lo pendiente (`agentrelay nota "…"`). Para una segunda opinión sin cambiar de ventana: `agentrelay consulta antigravity "…"`.',
   '',
   '### Triaje en cada petición',
   '',
@@ -28,6 +29,29 @@ export const GLOBAL_BLOCK = [
   '- **Petición pequeña:** una línea, por ejemplo `Triaje: ligera · Sonnet, esfuerzo bajo (ahora: Opus) → /model sonnet`. **De envergadura** (varios pasos o archivos, diseño, riesgo real): 3-5 líneas con tamaño, riesgo, qué delegas y qué haces tú. Las partes mecánicas (buscar en el código, leer muchos archivos, resumir) hazlas con subagentes de un modelo más barato, como Haiku.',
   '',
   'Criterio: Haiku para consultas, cambios mecánicos, documentación y búsquedas; Sonnet para implementación y depuración normales; Opus para diseño difícil, depuración sin pistas, revisión crítica o mucho contexto y riesgo. Usa siempre el esfuerzo más bajo que no ponga en riesgo el resultado. No inventes costes ni cifras y respeta el modelo o esfuerzo que el usuario haya fijado.',
+  '<!-- agentrelay:end -->',
+].join('\n');
+
+// Bloque de instrucciones para Antigravity (archivo global ~/.gemini/config/GEMINI.md).
+export const GLOBAL_BLOCK_ANTIGRAVITY = [
+  '<!-- agentrelay:start -->',
+  '## AgentRelay',
+  '',
+  'Si el comando `agentrelay` está disponible (en Windows, `agentrelay.cmd`), úsalo para delegar las tareas de implementación bien acotadas a un agente ejecutor más económico, y conserva para ti la planificación, las decisiones de diseño y la revisión. El ejecutor, su modelo y su esfuerzo se configuran en AgentRelay (`agentrelay use`, campo `effort` de cada tarea): no des por hecho ninguno en concreto.',
+  '',
+  '- En un proyecto sin el bloque de AgentRelay en su `AGENTS.md`, pregunta al usuario antes de ejecutar `agentrelay init` (con `--yes` si el directorio no es un repositorio git).',
+  '- Las instrucciones detalladas están en el bloque de AgentRelay del `AGENTS.md` del proyecto y en la skill `agentrelay`; ejecuta `agentrelay --help` si necesitas recordar los comandos.',
+  '- Puede haber otro orquestador (Claude Code) en el mismo proyecto: al empezar, mira `agentrelay status` y sus notas (`agentrelay nota`); si el turno es suyo y reciente, pregunta al usuario antes de `agentrelay turno tomar`. Antes de terminar o de ceder el trabajo, deja una nota con lo hecho, lo decidido y lo pendiente (`agentrelay nota "…"`). Para una segunda opinión sin cambiar de ventana: `agentrelay consulta claude "…"`.',
+  '',
+  '### Triaje en cada petición',
+  '',
+  'Una sola vez, al recibir cada orden de trabajo (no ante una conversación o una pregunta) y antes de empezar, recomienda el modelo y el esfuerzo de razonamiento que necesitas tú, delegues o no:',
+  '',
+  '- Si el actual es el recomendado, dilo en el triaje y sigue trabajando.',
+  '- Si conviene otro, PARA y espera a que el usuario lo cambie con el selector de modelo de Antigravity y te lo confirme: tú no puedes cambiar tu propio modelo.',
+  '- Si delegas, di qué delegas y con qué esfuerzo del ejecutor (campo `effort` de la tarea, o `agentrelay use`).',
+  '',
+  'Criterio: el modelo más ligero o el esfuerzo bajo para consultas, cambios mecánicos y documentación; uno normal para implementación y depuración habituales; el más potente disponible (Claude Opus o Gemini con esfuerzo alto) para diseño difícil, depuración sin pistas o revisión crítica. Usa siempre el esfuerzo más bajo que no ponga en riesgo el resultado. No inventes costes ni cifras.',
   '<!-- agentrelay:end -->',
 ].join('\n');
 
@@ -71,6 +95,7 @@ export const PROJECT_BLOCK = [
   '- Si `agentrelay` indica que el proyecto no es un repositorio git, pide confirmación al usuario y ejecuta `agentrelay init --yes`.',
   '- **En Windows (PowerShell o cmd)** usa `agentrelay.cmd` en lugar de `agentrelay` (el segundo es un script de Unix y falla con errores de `sed`, `dirname` o `uname`). Nunca modifiques ese script. El `<<EOF` no existe en PowerShell: guarda el JSON de la tarea en un archivo temporal FUERA del repositorio (por ejemplo `$env:TEMP\\tarea.json`) y lanza `agentrelay.cmd run $env:TEMP\\tarea.json`; un archivo dentro del repositorio ensuciaría el árbol.',
   '- Si una ejecución falla por una causa externa (sesión caducada, PowerShell bloqueado), díselo al usuario en lugar de hacer el trabajo tú en silencio.',
+  '- **Varios orquestadores:** si Claude Code y Antigravity trabajan en este proyecto, cada tarea registra quién la lanzó y `run` respeta el turno (`agentrelay turno`). Deja tus decisiones y pendientes con `agentrelay nota "…"` antes de ceder el trabajo; las del otro te llegan al empezar la sesión y en `agentrelay status`.',
   '<!-- agentrelay:end -->',
 ].join('\n');
 

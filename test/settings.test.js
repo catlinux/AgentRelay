@@ -139,3 +139,34 @@ test('unset también puede escribir la configuración del proyecto', () => {
     assert.match(readFileSync(file, 'utf8'), /\/\/ "timeoutSeconds": 1200,/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('revisión cruzada y revisor admiten alias y validan sus valores', () => {
+  assert.equal(canonicalSetting('revision-cruzada'), 'policy.crossReview');
+  assert.equal(canonicalSetting('policy.crossReview'), 'policy.crossReview');
+  assert.equal(canonicalSetting('revisor'), 'policy.crossReviewer');
+  assert.equal(canonicalSetting('policy.crossReviewer'), 'policy.crossReviewer');
+  for (const [input, expected] of [['off', 'off'], ['no', 'off'], ['selective', 'selective'], ['selectiva', 'selective'], ['always', 'always'], ['siempre', 'always'], ['ALWAYS', 'always']]) {
+    assert.deepEqual(parseSettingValue('revision-cruzada', input), { value: expected });
+  }
+  for (const value of ['antigravity', 'antigravity:gemini-2.5-pro', 'claude', 'claude:opus']) {
+    assert.deepEqual(parseSettingValue('revisor', value), { value });
+  }
+  assert.throws(() => parseSettingValue('revision-cruzada', 'a veces'), /off, selective o always/);
+  assert.throws(() => parseSettingValue('revisor', 'gemini'), /antigravity, antigravity:<modelo>, claude o claude:<modelo>/);
+  assert.throws(() => parseSettingValue('revisor', 'claude:'), /policy\.crossReviewer/);
+});
+
+test('set revision-cruzada y revisor escriben la configuración de usuario', () => {
+  const dir = temp(), home = path.join(dir, 'home'), codexHome = path.join(dir, 'codex'), file = path.join(home, 'config.json');
+  try {
+    let result = run(['set', 'revision-cruzada', 'selective'], dir, home, codexHome);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(file, 'utf8'), /"crossReview": "selective",/);
+    result = run(['set', 'revisor', 'claude'], dir, home, codexHome);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(file, 'utf8'), /"crossReviewer": "claude",/);
+    result = run(['set', 'policy.crossReview', 'siempre'], dir, home, codexHome);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(readFileSync(file, 'utf8'), /"crossReview": "always",/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

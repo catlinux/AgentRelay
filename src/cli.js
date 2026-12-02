@@ -17,6 +17,7 @@ import { canonicalSetting, parseSettingValue } from './settings.js';
 import { CATALOG, executorsDir, getCatalogEntry, installExecutor, isInstalled } from './executors/catalog.js';
 import { commitAll, commitPaths, isClean, isIgnored, repoRoot } from './git.js';
 import { applyBlockToFile, blockStatus, EXECUTOR_BLOCK, executorInstructionsNotice, GLOBAL_BLOCK, hasExecutorBlock, projectBlockStatus, projectRulesForExecutor, globalInstructionsPath, initExplanation, PROJECT_BLOCK, removeBlockFromFile, setupExplanation } from './instructions.js';
+import { antigravityConfigDir, antigravityStatus, installAntigravity, removeAntigravity } from './antigravity-setup.js';
 import { applyReview, DECISIONS, recheck, startRun } from './orchestrator.js';
 import {
   anadirNota, comprobarTurno, detectarOrquestador, leerNotas, leerTurno, nombreOrquestador,
@@ -118,6 +119,7 @@ Opciones de setup:
   --yes                   Aplica sin pedir confirmación
   --login                 Conecta la cuenta de ChatGPT sin preguntar
   --executors <lista>     Instala ejecutores opcionales separados por comas
+  --antigravity           Prepara solo Antigravity como orquestador (~/.gemini/config)
   --claude-dir <dir>      Directorio .claude (por defecto, ~/.claude)
 
 Opciones de login:
@@ -162,6 +164,7 @@ const OPTIONS = {
   'no-commands': { type: 'boolean' },
   'no-hook': { type: 'boolean' },
   antigravity: { type: 'boolean' },
+  'antigravity-dir': { type: 'string' },
   'claude-dir': { type: 'string' },
   'with-config': { type: 'boolean' },
   project: { type: 'boolean' },
@@ -680,6 +683,16 @@ async function cmdDoctor(values, rerun = false) {
     if (delegationHookStatus === 'missing' || delegationHookStatus === 'outdated') {
       fixes.push({ text: 'Instalar o actualizar el hook de delegación de Claude Code.', apply: () => cmdSetup({ ...values, yes: true }) });
     }
+  }
+  try {
+    if (await isInstalled('antigravity')) {
+      const status = antigravityStatus(values['antigravity-dir'] || antigravityConfigDir());
+      if (status === 'current') line(true, 'Antigravity como orquestador: al día');
+      else if (status === 'missing') warn('Antigravity como orquestador: no preparado (opcional: agentrelay setup --antigravity)');
+      else warn('Antigravity como orquestador: desactualizado (agentrelay setup --antigravity)');
+    }
+  } catch {
+    // Una comprobación opcional de Antigravity no debe impedir el resto de doctor.
   }
   const oldChecksFile = path.join(agentrelayHome(), 'model-checks.json');
   if (existsSync(oldChecksFile)) {
@@ -1205,7 +1218,45 @@ async function loginAntigravity() {
   return 1;
 }
 
+const ANTIGRAVITY_ACTIONS = {
+  created: 'creado', added: 'añadido', updated: 'actualizado', unchanged: 'sin cambios',
+  removed: 'eliminado', absent: 'no estaba', skipped: 'omitido',
+};
+
+async function cmdSetupAntigravity(values) {
+  const dir = path.resolve(values['antigravity-dir'] || antigravityConfigDir());
+  const removing = Boolean(values.uninstall);
+  const gemini = path.join(dir, 'GEMINI.md');
+  const skill = path.join(dir, 'skills', 'agentrelay', 'SKILL.md');
+  const hooks = path.join(dir, 'hooks.json');
+  if (!values.quiet) {
+    if (removing) {
+      process.stdout.write(`Se quitará de Antigravity lo que instaló AgentRelay en ${dir}: el bloque de ${gemini}, la skill agentrelay y su hook en ${hooks}. Solo se elimina lo que lleva la marca de AgentRelay; el resto se conserva.\n`);
+    } else {
+      process.stdout.write(`Se preparará Antigravity como orquestador en ${dir} con tres archivos: ${gemini} (bloque de instrucciones), ${skill} (skill agentrelay) y ${hooks} (hook de SessionStart).\n`);
+    }
+  }
+  const ok = await confirm(removing ? '¿Quitar la preparación de Antigravity?' : '¿Preparar Antigravity como orquestador?', { yes: values.yes });
+  if (ok === null) {
+    process.stderr.write('Ejecuta de nuevo con --yes para aplicar el cambio.\n');
+    return 1;
+  }
+  if (ok === false) {
+    process.stdout.write('Cancelado.\n');
+    return 0;
+  }
+
+  const summary = removing ? removeAntigravity(dir) : installAntigravity(dir);
+  const describe = (action, omitted) => (action === 'skipped' ? `${ANTIGRAVITY_ACTIONS.skipped} (${omitted})` : ANTIGRAVITY_ACTIONS[action] || action);
+  process.stdout.write(`${gemini}: ${describe(summary.gemini, 'no se ha modificado')}\n`);
+  process.stdout.write(`${skill}: ${describe(summary.skill, 'ya existe un archivo ajeno y se conserva')}\n`);
+  process.stdout.write(`${hooks}: ${describe(summary.hooks, 'hooks.json no es JSON válido y no se ha modificado')}\n`);
+  if (!removing && !values.quiet) process.stdout.write('Las instrucciones y la skill se cargan en sesiones nuevas de Antigravity.\n');
+  return 0;
+}
+
 async function cmdSetup(values) {
+  if (values.antigravity) return cmdSetupAntigravity(values);
   const file = globalInstructionsPath(values['claude-dir']);
   const removing = Boolean(values.uninstall);
   if (!values.quiet) for (const line of setupExplanation(file, removing)) process.stdout.write(`${line}\n`);

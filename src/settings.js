@@ -7,6 +7,8 @@ export const SETTING_ALIASES = Object.freeze({
   'validation.timeoutSeconds': 'validation.timeoutSeconds',
   routing: 'routing.mode', 'routing.mode': 'routing.mode',
   'routing.maxSwitches': 'routing.maxSwitches',
+  'revision-cruzada': 'policy.crossReview', 'policy.crossReview': 'policy.crossReview',
+  revisor: 'policy.crossReviewer', 'policy.crossReviewer': 'policy.crossReviewer',
 });
 
 export function canonicalSetting(key) { return SETTING_ALIASES[key] || null; }
@@ -34,6 +36,18 @@ export function parseSettingValue(key, value) {
     if (['off', 'no', 'desactivado'].includes(normalized)) return { value: 'off' };
     if (['auto', 'automatico', 'automático'].includes(normalized)) return { value: 'auto' };
     throw new Error('routing.mode debe ser off o auto.');
+  }
+  if (canonical === 'policy.crossReview') {
+    const normalized = value.trim().toLocaleLowerCase('es');
+    if (['off', 'no', 'desactivado'].includes(normalized)) return { value: 'off' };
+    if (['selective', 'selectiva'].includes(normalized)) return { value: 'selective' };
+    if (['always', 'siempre'].includes(normalized)) return { value: 'always' };
+    throw new Error('policy.crossReview debe ser off, selective o always.');
+  }
+  if (canonical === 'policy.crossReviewer') {
+    const normalized = value.trim();
+    if (!/^(antigravity|claude)(:\S+)?$/.test(normalized)) throw new Error('policy.crossReviewer debe ser antigravity, antigravity:<modelo>, claude o claude:<modelo>.');
+    return { value: normalized };
   }
   if (canonical === 'routing.maxSwitches') {
     const normalized = value.trim();

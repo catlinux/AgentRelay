@@ -257,6 +257,7 @@ const COMMANDS = {
       ['--yes', 'Aplica sin pedir confirmación.'],
       ['--login', 'Conecta la cuenta de ChatGPT sin preguntar.'],
       ['--executors <lista>', 'Instala ejecutores opcionales separados por comas.'],
+      ['--antigravity', 'Prepara solo Antigravity como orquestador en ~/.gemini/config.'],
       ['--claude-dir <dir>', 'Indica el directorio .claude; por defecto, ~/.claude.'],
       ['--cwd <dir>', 'Indica el directorio del proyecto al cargar la configuración.'],
       ['--config <archivo>', 'Usa un archivo de configuración alternativo.'],
@@ -264,6 +265,7 @@ const COMMANDS = {
     examples: [
       ['agentrelay setup', 'Instala las instrucciones y la integración predeterminada de Claude Code.'],
       ['agentrelay setup --no-hook', 'Instala sin añadir el hook de delegación.'],
+      ['agentrelay setup --antigravity', 'Prepara Antigravity como orquestador (instrucciones, skill y hook).'],
       ['agentrelay setup --uninstall --yes', 'Retira la integración sin pedir confirmación.'],
     ],
   },
@@ -373,6 +375,8 @@ const COMMANDS = {
     examples: [
       ['agentrelay set timeout 1800', 'Cambia el ajuste timeout a 1800.'],
       ['agentrelay set executor.type codex --local', 'Cambia el ejecutor solo para este proyecto.'],
+      ['agentrelay set revision-cruzada selective', 'Activa la revisión cruzada solo en tareas complejas o cambios grandes.'],
+      ['agentrelay set revisor claude', 'Hace que Claude Code sea el revisor de la revisión cruzada.'],
     ],
   },
   unset: {
