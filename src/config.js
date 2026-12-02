@@ -16,6 +16,13 @@ export function agentrelayHome() {
   return process.env.AGENTRELAY_HOME || path.join(os.homedir(), '.agentrelay');
 }
 
+/** Orden gratuito por defecto según el plan de Antigravity: 'free' (solo Gemini) o 'pro' (añade Claude Sonnet 5.5). */
+export function defaultFreeOrder(plan) {
+  return plan === 'pro'
+    ? ['antigravity:auto', 'antigravity:claude-sonnet-5-5']
+    : ['antigravity:auto'];
+}
+
 export const DEFAULT_CONFIG = Object.freeze({
   executor: {
     type: 'codex',
@@ -40,9 +47,11 @@ export const DEFAULT_CONFIG = Object.freeze({
   },
   routing: {
     mode: 'off',
-    freeOrder: ['antigravity:auto'],
+    freeOrder: defaultFreeOrder('free'),
     paidOrder: ['opencode:opencode-go/deepseek-v4.1-flash'],
     maxSwitches: 5,
+    // free | pro: el plan pro añade Claude Sonnet 5.5 al orden gratuito por defecto.
+    antigravityPlan: 'free',
   },
   // Ajustes que sustituyen a la política por defecto (ver src/policy.js).
   policy: {},
@@ -121,6 +130,12 @@ function migrateLayer(layer, warnings) {
       data.routing = { ...data.routing, freeOrder: data.routing.freeOrder.filter((spec) => !ANTIGRAVITY_RETIRED_ENTRIES.includes(String(spec).trim())) };
       warnings.push(`Antigravity retiró Claude 4.6 y GPT-OSS el 30-11-2026: se ignoran ${retiradas.join(', ')} de routing.freeOrder en ${layer.origin}. Para quitar el aviso: agentrelay orden reset`);
     }
+  }
+  // El plan de Antigravity solo puede ser free o pro; cualquier otro valor se lee como free.
+  if (isObject(data.routing) && Object.hasOwn(data.routing, 'antigravityPlan') && !['free', 'pro'].includes(data.routing.antigravityPlan)) {
+    const plan = data.routing.antigravityPlan;
+    data.routing = { ...data.routing, antigravityPlan: 'free' };
+    warnings.push(`Plan de Antigravity no válido (${JSON.stringify(plan)}) en ${layer.origin}: se lee como "free". Usa: agentrelay orden plan <free|pro>`);
   }
   layer.data = data;
   if (model) warnings.push(`Cline se ha retirado: tu configuración se ha leído como OpenCode con ${model}. Cambia el archivo ${layer.origin} (agentrelay use opencode ${model}) para quitar este aviso.`);
@@ -210,7 +225,7 @@ const KNOWN = {
   '': ['executor', 'validation', 'routing', 'policy', 'report', 'profiles'],
   executor: ['type', 'command', 'provider', 'model', 'thinking', 'timeoutSeconds', 'extraArgs', 'network', 'sandbox', 'apiFallback'],
   validation: ['commands', 'timeoutSeconds'],
-  routing: ['mode', 'freeOrder', 'paidOrder', 'maxSwitches'],
+  routing: ['mode', 'freeOrder', 'paidOrder', 'maxSwitches', 'antigravityPlan'],
   policy: ['review', 'maxRetries', 'autoFix', 'requireValidation', 'selfReview', 'skipPassMaxFiles'],
   'policy.selfReview': COMPLEXITIES,
   report: ['maxDiffChars', 'maxOutputChars'],

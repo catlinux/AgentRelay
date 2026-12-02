@@ -4,7 +4,8 @@
 //   agentrelay orden gratis <a> [<b> …]       gratuitos de OpenCode Go, en ese orden
 //   agentrelay orden pago <nombre>            la IA de pago (por defecto, DeepSeek Flash de Go)
 //   agentrelay orden pago <a> <b> …           varias, en ese orden (si falla la última, se detiene y pregunta)
-//   agentrelay orden reset                    vuelve al orden por defecto
+//   agentrelay orden plan <free|pro>          plan de Antigravity: free (solo Gemini) o pro (añade Claude Sonnet 5.5)
+//   agentrelay orden reset                    vuelve al orden por defecto (el plan se conserva)
 
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -44,6 +45,7 @@ function gastoTexto(route, now) {
 async function mostrar(loaded, out, now = new Date()) {
   const { routing } = loaded.config;
   out(`Orden del enrutado (routing.mode: ${routing.mode})`);
+  out(`Plan de Antigravity: ${routing.antigravityPlan === 'pro' ? 'Google AI Pro' : 'gratuito'}`);
   if (routing.mode !== 'auto') {
     out('  El enrutado está apagado: se usa solo el ejecutor de "agentrelay use". Para activarlo: agentrelay set routing auto');
   }
@@ -65,6 +67,8 @@ async function mostrar(loaded, out, now = new Date()) {
   out('');
   out('Cambiar:');
   out('  agentrelay orden gratis <nombre> [<nombre> …]  gratuitos tras Luna: antigravity[:modelo] (cuenta de Google) o modelos -free de OpenCode Go');
+  out('  agentrelay orden plan pro                       añade Claude Sonnet 5.5 con el cupo de tu suscripción Google AI Pro');
+  out('  agentrelay orden plan free                      vuelve a solo Gemini');
   out('  agentrelay cuota                                cuánto queda de cada gratuita y cuándo se renueva');
   out('  agentrelay orden pago <nombre>                  la IA de pago (si falla, la tarea se detiene y se pregunta qué hacer)');
   out('  agentrelay orden pago <a> <b> …                 varias de pago, en ese orden');
@@ -125,8 +129,12 @@ export async function cmdOrden(positionals, values, runtime = {}) {
       if (!nombres.length) throw new Error('Uso: agentrelay orden pago <nombre> [<nombre> …]');
       edits = [['routing.paidOrder', [...new Set(nombres.map(resolverPago))]]];
       claves = ['routing.paidOrder'];
+    } else if (accion === 'plan') {
+      if (nombres.length !== 1 || !['free', 'pro'].includes(nombres[0])) throw new Error('Uso: agentrelay orden plan <free|pro>');
+      edits = [['routing.antigravityPlan', nombres[0]]];
+      claves = ['routing.antigravityPlan'];
     } else {
-      throw new Error(`No entiendo "${accion}". Uso: agentrelay orden [gratis <modelos> | pago <nombres> | reset]`);
+      throw new Error(`No entiendo "${accion}". Uso: agentrelay orden [gratis <modelos> | pago <nombres> | plan <free|pro> | reset]`);
     }
     const loaded = escribirAjustesUsuario(edits, opts);
     await mostrar(loaded, out, runtime.now);

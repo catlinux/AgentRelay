@@ -165,6 +165,33 @@ test('reset vuelve al orden por defecto y los comentarios del archivo se conserv
   } finally { env.limpiar(); }
 });
 
+test('plan pro lo guarda, la vista lo muestra y reset lo conserva', async () => {
+  const env = entorno();
+  try {
+    assert.equal(await env.ejecutar('plan', 'pro'), 0, env.errores.join('\n'));
+    assert.equal(env.config().routing.antigravityPlan, 'pro');
+    assert.match(env.texto(), /Plan de Antigravity: Google AI Pro/);
+    assert.match(env.texto(), /Antigravity · cuenta de Google \(claude-sonnet-5-5\)/);
+    assert.equal(await env.ejecutar('reset'), 0, env.errores.join('\n'));
+    assert.equal(env.config().routing.antigravityPlan, 'pro');
+    assert.equal(await env.ejecutar('plan', 'free'), 0, env.errores.join('\n'));
+    assert.equal(env.config().routing.antigravityPlan, 'free');
+    assert.match(env.texto(), /Plan de Antigravity: gratuito/);
+  } finally { env.limpiar(); }
+});
+
+test('plan exige un único argumento free o pro', async () => {
+  const env = entorno();
+  try {
+    assert.equal(await env.ejecutar('plan', 'xyz'), 1);
+    assert.match(env.errores.join('\n'), /Uso: agentrelay orden plan <free\|pro>/);
+    assert.equal(await env.ejecutar('plan'), 1);
+    assert.equal(await env.ejecutar('plan', 'pro', 'free'), 1);
+    assert.equal(env.config().routing.antigravityPlan, 'free');
+    assert.throws(() => readFileSync(path.join(env.home, 'config.json'), 'utf8'));
+  } finally { env.limpiar(); }
+});
+
 test('nombres desconocidos y usos incorrectos dan error con código 1 sin escribir', async () => {
   const env = entorno();
   try {

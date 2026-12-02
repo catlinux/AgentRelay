@@ -6,7 +6,7 @@
 //   - quotaId es la clave de src/quota-state.js con la que se marca y consulta su cuota.
 //   - cuentas y quotaIds (opcionales): con varias cuentas de ChatGPT, sus nombres y sus claves de cuota.
 
-import { EXECUTOR_DEFAULTS } from './config.js';
+import { EXECUTOR_DEFAULTS, defaultFreeOrder } from './config.js';
 import { listarCuentas, quotaIdCuenta } from './cuentas.js';
 import { quotaGroup } from './executors/antigravity.js';
 
@@ -47,7 +47,14 @@ export function routeEntries({ config } = {}) {
   }
   entries.push(luna);
   keys.add(luna.key);
-  for (const spec of config.routing?.freeOrder ?? []) {
+  // Con el plan Google AI Pro, el orden por defecto añade Claude Sonnet 5.5; un orden propio se respeta.
+  const plan = config.routing?.antigravityPlan === 'pro' ? 'pro' : 'free';
+  const configuredOrder = config.routing?.freeOrder ?? defaultFreeOrder('free');
+  const defaultOrder = defaultFreeOrder('free');
+  const freeOrder = plan === 'pro' && configuredOrder.length === defaultOrder.length
+    && configuredOrder.every((spec, index) => spec === defaultOrder[index])
+    ? defaultFreeOrder('pro') : configuredOrder;
+  for (const spec of freeOrder) {
     const match = /^(opencode|antigravity):(\S+)$/.exec(String(spec));
     if (!match) continue;
     const [, type, model] = match;
@@ -56,9 +63,10 @@ export function routeEntries({ config } = {}) {
     // Antigravity: cuota semanal de la cuenta de Google, con un cupo para Gemini y otro para Claude y GPT.
     if (type === 'antigravity') {
       const group = quotaGroup(model);
+      const nombre = `Antigravity ${model === 'auto' ? 'Gemini' : model}`;
       entries.push({
         key, type, model, api: false, paid: false, quotaId: `antigravity:${group}`, tier: 'A', trainsOnData: true,
-        label: `Antigravity ${model === 'auto' ? 'Gemini' : model} (cuota semanal gratuita de Google)`,
+        label: plan === 'pro' ? `${nombre} (incluida en Google AI Pro)` : `${nombre} (cuota semanal gratuita de Google)`,
       });
       keys.add(key);
       continue;

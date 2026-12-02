@@ -30,6 +30,40 @@ test('routeEntries ordena Luna gratis, freeOrder y entradas de pago sin duplicad
   });
 });
 
+test('con antigravityPlan pro y el orden por defecto añade Claude Sonnet 5.5', () => {
+  const entries = routeEntries({
+    config: {
+      executor: { type: 'opencode', model: 'configured' },
+      routing: { freeOrder: ['antigravity:auto'], antigravityPlan: 'pro', paidOrder: [] },
+    },
+  });
+  const antigravity = entries.filter((entry) => entry.type === 'antigravity');
+  assert.deepEqual(antigravity.map((entry) => entry.key), ['antigravity:auto', 'antigravity:claude-sonnet-5-5']);
+  for (const entry of antigravity) assert.match(entry.label, /\(incluida en Google AI Pro\)$/);
+  assert.equal(antigravity[1].quotaId, 'antigravity:claude');
+
+  const free = routeEntries({
+    config: {
+      executor: { type: 'opencode' },
+      routing: { freeOrder: ['antigravity:auto'], antigravityPlan: 'free', paidOrder: [] },
+    },
+  });
+  assert.match(free.find((entry) => entry.key === 'antigravity:auto').label, /cuota semanal gratuita de Google/);
+});
+
+test('con antigravityPlan pro se respeta un freeOrder personalizado', () => {
+  const entries = routeEntries({
+    config: {
+      executor: { type: 'opencode', model: 'configured' },
+      routing: { freeOrder: ['opencode:provider/free-a'], antigravityPlan: 'pro', paidOrder: [] },
+    },
+  });
+  assert.deepEqual(
+    entries.filter((entry) => !entry.paid && entry.type !== 'codex').map((entry) => entry.key),
+    ['opencode:provider/free-a'],
+  );
+});
+
 test('routeEntries mantiene freeOrder con cualquier esfuerzo', () => {
   for (const effort of [null, 'low', 'high', 'xhigh', 'max']) {
     const entries = routeEntries({

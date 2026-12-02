@@ -124,11 +124,12 @@ test('routing tiene valores predeterminados y acepta valores válidos', () => {
       freeOrder: ['antigravity:auto'],
       paidOrder: ['opencode:opencode-go/deepseek-v4.1-flash'],
       maxSwitches: 5,
+      antigravityPlan: 'free',
     });
     writeFileSync(file, JSON.stringify({ routing: { mode: 'auto', freeOrder: ['opencode:provider/free'], paidOrder: ['codex:gpt-6-luna', 'opencode:provider/paid'], maxSwitches: 0 } }));
     const result = loadConfig({ cwd: dir, home: path.join(dir, 'home') });
     assert.deepEqual(result.config.routing, {
-      mode: 'auto', freeOrder: ['opencode:provider/free'], paidOrder: ['codex:gpt-6-luna', 'opencode:provider/paid'], maxSwitches: 0,
+      mode: 'auto', freeOrder: ['opencode:provider/free'], paidOrder: ['codex:gpt-6-luna', 'opencode:provider/paid'], maxSwitches: 0, antigravityPlan: 'free',
     });
     assert.ok(!result.warnings.some((warning) => warning.includes('routing')));
     writeFileSync(file, JSON.stringify({ routing: { freeOrder: ['codex:model'] } }));
@@ -263,6 +264,16 @@ test('una configuración con modelos retirados de Antigravity los ignora y avisa
     const result = loadConfig({ cwd: dir, home: path.join(dir, 'home') });
     assert.deepEqual(result.config.routing.freeOrder, ['antigravity:auto']);
     assert.ok(result.warnings.some((w) => /Antigravity retiró Claude 4\.6 y GPT-OSS el 30-11-2026: se ignoran antigravity:claude-sonnet-4-6, antigravity:claude-opus-4-6, antigravity:gpt-oss-120b de routing\.freeOrder/.test(w)));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('un plan de Antigravity desconocido se lee como free y avisa', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agentrelay-plan-antigravity-'));
+  try {
+    writeFileSync(path.join(dir, 'agentrelay.config.json'), JSON.stringify({ routing: { antigravityPlan: 'enterprise' } }));
+    const result = loadConfig({ cwd: dir, home: path.join(dir, 'home') });
+    assert.equal(result.config.routing.antigravityPlan, 'free');
+    assert.ok(result.warnings.some((w) => /Plan de Antigravity no válido \("enterprise"\).*se lee como "free"/.test(w)));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
