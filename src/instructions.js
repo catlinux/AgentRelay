@@ -262,9 +262,9 @@ export function removeBlockFromFile(file) {
 // Cuántos caracteres de CLAUDE.md se incluyen como máximo en el prompt de una tarea.
 const PROJECT_RULES_MAX_CHARS = 20000;
 
-// Ejecutores que, sin AGENTS.md, recurren a CLAUDE.md por su cuenta (OpenCode
-// lo hace; Codex solo lee AGENTS.md).
-const READS_CLAUDE_MD = new Set(['opencode']);
+// Ejecutores que, sin AGENTS.md, recurren a CLAUDE.md por su cuenta (OpenCode y
+// Claude Code lo hacen; Codex solo lee AGENTS.md).
+const READS_CLAUDE_MD = new Set(['opencode', 'claude']);
 
 /**
  * Normas del proyecto que el ejecutor no vería por sí solo: el contenido propio

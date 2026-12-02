@@ -2,10 +2,11 @@
 // los adaptadores también pueden exportar authStatus() y login() opcionales.
 
 import * as antigravity from './antigravity.js';
+import * as claude from './claude.js';
 import * as codex from './codex.js';
 import * as opencode from './opencode.js';
 
-const EXECUTORS = { antigravity, codex, opencode };
+const EXECUTORS = { antigravity, claude, codex, opencode };
 
 export function getExecutor(type) {
   const executor = EXECUTORS[type];

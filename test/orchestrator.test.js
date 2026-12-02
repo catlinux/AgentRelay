@@ -162,15 +162,31 @@ test('task.executor desactiva el enrutado automático', async () => {
   }
 });
 
-test('un task.executor sin adaptador disponible falla antes de empezar', async () => {
+test('task.executor claude llega al adaptador claude con los comandos de validación', async () => {
   const repo = makeRepo();
+  const calls = [];
+  let recibido = null;
+  executorHooks.get = (type) => {
+    const adapter = fakeExecutor(type, repo.dir, calls);
+    return {
+      ...adapter,
+      run: async (params) => {
+        recibido = params;
+        return adapter.run();
+      },
+    };
+  };
   try {
-    await assert.rejects(
-      run(repo, { task: { executor: 'claude' }, plan: { implement: GOOD } }),
-      /El ejecutor claude todavía no está disponible; usa codex, antigravity, opencode/,
-    );
-    assert.equal(existsSync(path.join(repo.dir, '.agentrelay')), false);
+    const state = await startRun({
+      root: repo.dir, task: normalizeTask(baseTask({ executor: 'claude' })), config: testConfig(),
+    });
+    assert.equal(state.status, 'awaiting_review');
+    assert.deepEqual(calls, ['claude']);
+    assert.equal(state.config.executor.type, 'claude');
+    assert.equal(state.config.executor.model, 'sonnet');
+    assert.deepEqual(recibido.validationCommands, ['node check.js']);
   } finally {
+    executorHooks.get = null;
     repo.cleanup();
   }
 });

@@ -113,6 +113,7 @@ async function attempt(ctx, kind, { feedback, check } = {}) {
   const result = await resolverEjecutor(executor.type).run({
     executor, cwd: root, promptFile: relativeRunFile(state.id, `${base}.prompt.md`),
     onActivity: (activity) => ctx.emit({ type: 'activity', attempt: n, ...activity }),
+    validationCommands: ctx.validationCommands,
   });
   writeRunFile(root, state.id, `${base}.ndjson`, result.rawOutput);
   if (result.rawError.trim()) writeRunFile(root, state.id, `${base}.stderr.log`, result.rawError);

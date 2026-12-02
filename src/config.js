@@ -65,6 +65,7 @@ export const EXECUTOR_DEFAULTS = Object.freeze({
   codex: { command: 'codex', provider: null, model: 'gpt-6-luna' },
   antigravity: { command: 'agy', provider: null, model: 'auto' },
   opencode: { command: 'opencode', provider: null, model: 'opencode/nemotron-3-ultra-free' },
+  claude: { command: 'claude', provider: null, model: 'sonnet' },
 });
 // Antigravity retiró estos modelos el 30-11-2026 (el plan gratuito solo tiene Gemini).
 const ANTIGRAVITY_RETIRED_MODELS = Object.freeze(['claude-sonnet-4-6', 'claude-opus-4-6', 'gpt-oss-120b']);

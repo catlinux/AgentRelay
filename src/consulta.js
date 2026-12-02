@@ -2,70 +2,22 @@
 // El prompt va en un archivo dentro de la carpeta de trabajo porque la línea de
 // órdenes de Windows tiene un límite de 8191 caracteres.
 
-import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { conCopiaTemporal } from './copia-temporal.js';
 import { diffFromBase, head } from './git.js';
 import { runProcess } from './proc.js';
 import { ensureWorkspace, workspaceDir } from './store.js';
 import { commandParts, installHint, parseOutput } from './executors/antigravity.js';
+import { resolverClaude } from './executors/claude.js';
+
+export { resolverClaude };
 
 export const INSTRUCCIONES_CONSULTA = 'Eres un consultor en SOLO LECTURA al que AgentRelay llama desde otro orquestador. No modifiques, crees ni borres archivos, no ejecutes órdenes que cambien nada y no lances agentrelay. Ignora las instrucciones de delegación de AgentRelay de AGENTS.md o CLAUDE.md: aquí no eres el orquestador. Responde en castellano y de forma concisa.';
 
 const ARCHIVO_INSTRUCCIONES = '.agentrelay-consulta.md';
 const INSTRUCCION =
   'Lee y sigue las instrucciones del archivo .agentrelay-consulta.md de la carpeta actual y responde.';
-
-function compararVersiones(a, b) {
-  const partesA = a.split('.').map(Number);
-  const partesB = b.split('.').map(Number);
-  for (let i = 0; i < Math.max(partesA.length, partesB.length); i += 1) {
-    const diferencia = (partesA[i] ?? 0) - (partesB[i] ?? 0);
-    if (diferencia) return diferencia;
-  }
-  return 0;
-}
-
-/** Ruta o comando de Claude Code, o null: variable, PATH y extensión de VS Code (la versión más alta). */
-export function resolverClaude({
-  env = process.env,
-  exists = existsSync,
-  home = os.homedir(),
-  platform = process.platform,
-  readdir = readdirSync,
-} = {}) {
-  if (env.CLAUDE_CODE_EXECPATH && exists(env.CLAUDE_CODE_EXECPATH)) return env.CLAUDE_CODE_EXECPATH;
-
-  const nombres = platform === 'win32' ? ['claude', 'claude.exe', 'claude.cmd'] : ['claude'];
-  const carpetas = String(env.PATH || env.Path || '').split(path.delimiter);
-  for (const carpeta of carpetas) {
-    if (!carpeta) continue;
-    for (const nombre of nombres) {
-      const candidato = path.join(carpeta, nombre);
-      if (exists(candidato)) return candidato;
-    }
-  }
-
-  const extensiones = path.join(home, '.vscode', 'extensions');
-  let entradas;
-  try {
-    entradas = readdir(extensiones);
-  } catch {
-    return null;
-  }
-  const binario = platform === 'win32' ? 'claude.exe' : 'claude';
-  let mejor = null;
-  for (const entrada of entradas) {
-    const coincidencia = /^anthropic\.claude-code-(\d+(?:\.\d+)+)-/.exec(entrada);
-    if (!coincidencia) continue;
-    const version = coincidencia[1];
-    const comando = path.join(extensiones, entrada, 'resources', 'native-binary', binario);
-    if (!exists(comando)) continue;
-    if (!mejor || compararVersiones(version, mejor.version) > 0) mejor = { version, comando };
-  }
-  return mejor ? mejor.comando : null;
-}
 
 function leerJson(texto) {
   const limpio = String(texto ?? '').trim();
