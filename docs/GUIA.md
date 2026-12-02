@@ -11,6 +11,8 @@ AgentRelay reparte el trabajo entre dos IA para gastar menos de la cara:
 
 Tú sigues hablando solo con el orquestador. Cuando hay que programar algo, este manda una tarea al ejecutor con `agentrelay run`, comprueba el resultado (diff y pruebas) y, si está bien, lo acepta. Si no, pide una corrección. Mientras el ejecutor trabaja, el orquestador no gasta tokens.
 
+Por defecto delega siempre en el ejecutor configurado y no salta al otro orquestador. Si quieres que el otro haga un trabajo concreto o revise lo hecho, se lo pides con tus palabras (ver [Pedirle algo al otro orquestador](#pedirle-algo-al-otro-orquestador)).
+
 ## Qué ejecutores usa
 
 | Ejecutor | Qué es | Coste |
@@ -26,7 +28,7 @@ Se cambia con `agentrelay use` (interactivo) o, por ejemplo, `agentrelay use ant
 1. Una vez por equipo:
    - `agentrelay login`: cuenta de ChatGPT para Luna.
    - Instala Antigravity con su instalador: en Linux y macOS `curl -fsSL https://antigravity.google/cli/install.sh | bash`; en Windows, en PowerShell, `irm https://antigravity.google/cli/install.ps1 | iex`. Abre una terminal nueva y ejecuta `agentrelay login antigravity` (cuenta de Google): elige «Google OAuth» y sal con `/quit`.
-2. Activa el enrutado: `agentrelay set routing auto`. Cada tarea va a **Luna**; si se agota, a **Antigravity con Gemini**; si también, a **Antigravity con Claude Sonnet**; y si todo eso falla, a la IA de pago. Si la de pago también falla, se te pregunta.
+2. Opcional: activa el enrutado con `agentrelay set routing auto`. Sin él, todas las tareas van al ejecutor de `agentrelay use` (OpenCode, por defecto). Con él, cada tarea va a **Luna**; si se agota, a **Antigravity con Gemini**; si también, a **Antigravity con Claude Sonnet**; y si todo eso falla, a la IA de pago. Si la de pago también falla, se te pregunta.
 3. Para saber cuánto queda: `agentrelay cuota` (en el chat, `/ar:cuota`). De Luna da el porcentaje y la hora de renovación sin gastar peticiones. De Antigravity dice si está agotada; el porcentaje exacto solo se ve con `/usage` dentro de `agy`.
 4. ¿Se acabó la cuota de Luna? Puedes añadir hasta tres cuentas de ChatGPT con `agentrelay cuenta nueva openai`; se usa siempre la primera con cuota y `agentrelay cuenta` muestra lo que les queda (la primera tarea de cada día también lo enseña). OpenCode y Antigravity no se tocan. Revisa las [condiciones de OpenAI](MANUAL.md#varias-cuentas-de-chatgpt-openai-123) antes de usar varias cuentas.
 
@@ -40,7 +42,7 @@ agentrelay status         # dónde está el proyecto y qué ejecuciones hay
 agentrelay watch          # en otra terminal: sigue en directo lo que hace el ejecutor
 ```
 
-Normalmente no escribes `run` tú: se lo pides a Claude Code y él delega. Si quieres hacerlo a mano:
+Normalmente no escribes `run` tú: se lo pides al orquestador y él delega. Si quieres hacerlo a mano:
 
 ```sh
 agentrelay run tarea.json                       # lanza una tarea (archivo JSON con el objetivo, archivos y criterios)
@@ -59,9 +61,18 @@ Con Antigravity, `watch` no ve los pasos uno a uno (`agy` no los cuenta hasta te
 
 En Windows, si usas PowerShell: `agentrelay` funciona; el orquestador usa `agentrelay.cmd`.
 
+## Pedirle algo al otro orquestador
+
+Tú hablas con un orquestador (Claude Code o Antigravity) y él delega en el ejecutor configurado. Si lo prefieres, puedes pedirle por su nombre al otro sin cambiar de ventana:
+
+- **Un trabajo puntual:** «dile a Gemini que cambie los textos de la portada». Lanza una tarea con `"executor": "antigravity"` (o `"claude"` si estás en Antigravity): la ejecuta el otro y la revisa el orquestador como cualquier otra. Claude Code también puede ser ejecutor: edita archivos y ejecuta las validaciones, con tu suscripción y sin coste de API.
+- **Una auditoría de lo hecho:** «quiero que Gemini revise que el código esté bien». Usa `agentrelay consulta antigravity --diff pendiente "<tu petición y qué mirar>"`, en solo lectura y sobre una copia; admite `pendiente`, un id de ejecución, un commit o un rango `A..B`, y te cuenta el veredicto.
+
+No hay órdenes que aprender: se lo pides con tus palabras y el orquestador elige.
+
 ## Enrutado automático
 
-Ver o cambiar el orden es un solo comando: `agentrelay orden` (muestra cada IA y su estado), `agentrelay orden pago deepseek-pro-go` (cambia la principal de pago), `agentrelay orden gratis antigravity antigravity:claude-sonnet-4-6` y `agentrelay orden reset`. Nombres de pago: `deepseek-flash-go`, `deepseek-pro-go`, `deepseek-flash-api`, `deepseek-pro-api`, `luna-go`, `luna-api`.
+Opcional. Sin él, todas las tareas van al ejecutor de `agentrelay use` (OpenCode, por defecto). Ver o cambiar el orden es un solo comando: `agentrelay orden` (muestra cada IA y su estado), `agentrelay orden pago deepseek-pro-go` (cambia la principal de pago), `agentrelay orden gratis antigravity antigravity:claude-sonnet-4-6` y `agentrelay orden reset`. Nombres de pago: `deepseek-flash-go`, `deepseek-pro-go`, `deepseek-flash-api`, `deepseek-pro-api`, `luna-go`, `luna-api`.
 
 ```sh
 agentrelay set routing auto --local   # en este proyecto (sin --local, en todos)
