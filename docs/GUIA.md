@@ -6,7 +6,7 @@ Guía corta. Todos los comandos, explicados y con ejemplos, en [COMANDOS.md](COM
 
 AgentRelay reparte el trabajo entre dos IA para gastar menos de la cara:
 
-- El **orquestador** (por ejemplo Claude Code) piensa: planifica, reparte, revisa y decide.
+- El **orquestador** (Claude Code o Antigravity) piensa: planifica, reparte, revisa y decide. Pueden turnarse en un mismo proyecto con notas y turno (`agentrelay nota`, `agentrelay turno`); el esquema completo está en [FUNCIONAMIENTO.md](FUNCIONAMIENTO.md).
 - El **ejecutor** (una IA gratuita o más barata) escribe el código.
 
 Tú sigues hablando solo con el orquestador. Cuando hay que programar algo, este manda una tarea al ejecutor con `agentrelay run`, comprueba el resultado (diff y pruebas) y, si está bien, lo acepta. Si no, pide una corrección. Mientras el ejecutor trabaja, el orquestador no gasta tokens.
@@ -16,7 +16,7 @@ Tú sigues hablando solo con el orquestador. Cuando hay que programar algo, este
 | Ejecutor | Qué es | Coste |
 |---|---|---|
 | **Codex** (por defecto, incluido) | GPT-6 Luna con tu cuenta de ChatGPT | Cuota gratuita de ChatGPT (en el plan gratuito, una ventana de 30 días) |
-| **Antigravity** (`agy`) | Gemini 3.8 Flash y, en otro cupo, Claude Sonnet 4.6 con tu cuenta de Google | Cuota semanal gratuita de Google, un cupo por grupo de modelos |
+| **Antigravity** (`agy`) | Gemini con tu cuenta de Google (y Claude Sonnet 5.5 con la suscripción Google AI Pro, `agentrelay orden plan pro`) | Cuota semanal gratuita de Google, un cupo por grupo de modelos |
 | **OpenCode** | DeepSeek V4.1 Flash o V4 Pro | De pago (suscripción de OpenCode Go o clave de API de DeepSeek) |
 
 Se cambia con `agentrelay use` (interactivo) o, por ejemplo, `agentrelay use antigravity claude-sonnet-4-6`.
@@ -71,7 +71,7 @@ agentrelay set routing off --local    # para desactivarlo: se usa siempre el eje
 Cada tarea empieza por el primero disponible de esta lista:
 
 1. Luna con la cuota gratuita de ChatGPT (solo si Codex está conectado con tu cuenta; con clave de API se salta, porque se factura).
-2. Las gratuitas de `routing.freeOrder`: por defecto Antigravity con Gemini y Antigravity con Claude Sonnet 4.6, cada una con su cupo semanal.
+2. Las gratuitas de `routing.freeOrder`: por defecto Antigravity con Gemini (con `agentrelay orden plan pro` se añade Claude Sonnet 5.5), con su cupo semanal.
 3. La de pago de `routing.paidOrder`: por defecto solo DeepSeek V4.1 Flash de OpenCode Go.
 
 Cada **gratuita** se prueba dos veces seguidas (con 5 s de pausa) si falla por cuota, límite de velocidad o un fallo pasajero de conexión, y a la segunda salta a la siguiente; si el error ya dice cuándo se restablece la cuota, salta sin reintentar y la marca como agotada hasta esa hora. La **IA de pago** se prueba hasta tres veces (pausas de 5 y 15 s) solo ante un fallo pasajero; un error definitivo (saldo, credenciales, modelo inexistente) la detiene a la primera. Si la IA de pago sigue fallando, la tarea **se detiene y se te pregunta qué IA usar**: nunca continúa sola con otra.

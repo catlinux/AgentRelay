@@ -37,12 +37,14 @@ you ──request──▶ orchestrator ──task──▶ AgentRelay ──▶
 
 AgentRelay never commits or pushes: changes stay in your folder for you to review.
 
+The orchestrator can be Claude Code or Antigravity: they hand work over with notes and a turn in `.agentrelay/`, can consult each other read-only (`agentrelay consulta`) and, if you enable it, a model from a different family reviews the result before you decide (cross review). The full diagram is in [docs/FUNCIONAMIENTO.md](docs/FUNCIONAMIENTO.md) (Spanish).
+
 ## Executors
 
 | Executor | What it uses | Cost |
 |---|---|---|
 | **Codex** (default, bundled) | Your ChatGPT account, GPT-6 Luna model | Included in the free plan |
-| **Antigravity** (optional) | Your Google account: Gemini 3.8 Flash and Claude Sonnet 4.6 | Free weekly quota |
+| **Antigravity** (optional) | Your Google account: Gemini (and Claude Sonnet 5.5 with Google AI Pro) | Free weekly quota |
 | **OpenCode** (optional) | DeepSeek V4.1 Flash or V4 Pro | Paid |
 
 Switch between them with a single command: `agentrelay use` (interactive) or `agentrelay use opencode`. `agentrelay cuota` shows how much of each free quota is left and `agentrelay cuenta` manages up to [three ChatGPT accounts](docs/MANUAL.md#varias-cuentas-de-chatgpt-openai-123), always using the first one with quota left. With `agentrelay set routing auto`, AgentRelay automatically moves from free models to paid ones when the quota runs out; see [the manual](docs/MANUAL.md) for details.

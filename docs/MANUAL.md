@@ -148,7 +148,7 @@ Si el archivo ya tiene el bloque `executor`, pon la clave dentro. Con `false`, C
 
 ### IA gratuitas y su cuota
 - **Luna** (Codex con tu cuenta de ChatGPT). `agentrelay cuota` pregunta al servidor local de Codex (`account/rateLimits/read`), sin gastar peticiones, y muestra el porcentaje que queda de cada ventana y cuándo se renueva. En el plan gratuito es una ventana de 30 días. Puedes tener hasta tres cuentas de ChatGPT (OpenAI 1/2/3), cada una con su carpeta y su propio registro de cuota; el enrutado las recorre en orden. Ver [Varias cuentas de ChatGPT](#varias-cuentas-de-chatgpt-openai-123).
-- **Antigravity** (`agy`, con tu cuenta de Google). Tiene dos cupos semanales: Gemini y el grupo Claude/GPT. `agy` no permite consultar la cuota fuera de su ventana, así que `agentrelay cuota` muestra lo que dejó registrado el último error; el porcentaje exacto se ve con `/usage` dentro de `agy`. Se instala con `curl -fsSL https://antigravity.google/cli/install.sh | bash` y se conecta con `agentrelay login antigravity`. Trabaja sin pedir permisos (`--dangerously-skip-permissions`) y sin sandbox, como OpenCode con `--auto`: delega solo en repositorios donde eso sea aceptable.
+- **Antigravity** (`agy`, con tu cuenta de Google). Tiene un cupo semanal para Gemini y, con la suscripción Google AI Pro (`agentrelay orden plan pro`), otro para Claude Sonnet 5.5. `agy` no permite consultar la cuota fuera de su ventana, así que `agentrelay cuota` muestra lo que dejó registrado el último error; el porcentaje exacto se ve con `/usage` dentro de `agy`. Se instala con `curl -fsSL https://antigravity.google/cli/install.sh | bash` y se conecta con `agentrelay login antigravity`. Trabaja sin pedir permisos (`--dangerously-skip-permissions`) y sin sandbox, como OpenCode con `--auto`: delega solo en repositorios donde eso sea aceptable.
 - **OpenCode** queda para DeepSeek de pago. Puedes añadir modelos `-free` de OpenCode Go a `routing.freeOrder` (`agentrelay orden gratis antigravity cat-jam`), pero no publican su cuota.
 
 Cuando una IA indica que se agotó, queda marcada hasta la hora de recuperación; si no la da, se reintenta a los 10, 30 y 60 minutos (en las cuentas de ChatGPT se muestra como sin fecha conocida). Un éxito restablece la marca. El registro es de cada equipo (`~/.agentrelay/quota.json`), y cada cuenta de ChatGPT tiene el suyo.
@@ -157,7 +157,7 @@ Cuando una IA indica que se agotó, queda marcada hasta la hora de recuperación
 Está desactivado por defecto (`routing.mode: "off"`): se usa siempre el ejecutor configurado. Actívalo con `agentrelay set routing auto` (o `--local` para un proyecto). Cada tarea empieza por el primer candidato disponible, en este orden:
 
 1. Luna con la cuota gratuita de ChatGPT: recorre las cuentas OpenAI 1 → 2 → 3 antes de pasar a la siguiente IA. Si Codex usa una clave de API en vez de la cuenta de ChatGPT, se omite porque es de pago.
-2. Las gratuitas de `routing.freeOrder`, en el orden indicado; por defecto Antigravity con Gemini (`antigravity:auto`) y Antigravity con Claude Sonnet 4.6 (`antigravity:claude-sonnet-4-6`), cada una con su cupo semanal.
+2. Las gratuitas de `routing.freeOrder`, en el orden indicado; por defecto solo Antigravity con Gemini (`antigravity:auto`); con `agentrelay orden plan pro` se añade Claude Sonnet 5.5 (`antigravity:claude-sonnet-5-5`), cada una con su cupo semanal.
 3. La IA de pago de `routing.paidOrder`, por defecto solo DeepSeek V4.1 Flash de OpenCode Go (cupo de tu suscripción). Se cambia con `agentrelay orden pago <nombre>`; Luna por API (`luna-api`, con la clave de `agentrelay login --api`) no tiene tope de gasto.
 
 **Cómo cambiarlo, fácil:** `agentrelay orden` muestra el orden actual con el estado de cada IA (agotada hasta cuándo, sin configurar) y una línea por cada cuenta de ChatGPT. `agentrelay orden pago <nombre>` cambia la IA de pago (con varios nombres, la lista exacta en ese orden); `agentrelay orden gratis <nombres>` fija las gratuitas (`antigravity`, `antigravity:<modelo>` o modelos `-free` de OpenCode Go); `agentrelay orden reset` vuelve al orden por defecto. Los nombres de pago son: `deepseek-flash-go` y `deepseek-pro-go` (tu suscripción de OpenCode Go), `deepseek-flash-api` y `deepseek-pro-api` (API directa de DeepSeek, con su propio saldo), `luna-go` (Luna por OpenCode Go) y `luna-api` (Luna por la API de OpenAI, con la clave de `agentrelay login --api`). Luna con la cuenta de ChatGPT (`luna-chatgpt`) va siempre la primera mientras haya cuota. Los mismos nombres sirven como atajos de `agentrelay use` (`use deepseek-flash-go`) para fijar el ejecutor cuando el enrutado está apagado.
@@ -196,6 +196,28 @@ agentrelay review <id> --decision reject                           # descartar
 AgentRelay **nunca** hace commits ni push: los cambios quedan en tu carpeta. Si el ejecutor no devuelve su informe estructurado, o cambia archivos que no declaró, el informe lo avisa arriba.
 
 `agentrelay status` resume rama, IA en uso, tareas por revisar y **qué hacer ahora**; se guarda también en `.agentrelay/ESTADO.md`, que el orquestador lee al empezar.
+
+### Dos orquestadores y revisión cruzada
+
+Puedes trabajar con Claude Code y con Antigravity en el mismo proyecto. Para que uno retome lo del otro sin que le expliques nada:
+
+```
+agentrelay setup --antigravity          # una vez: prepara ~/.gemini/config (instrucciones, skill y hook)
+agentrelay nota "hecho X, queda Y"      # deja una nota para el otro orquestador
+agentrelay turno [tomar|soltar]         # quién trabaja ahora; run y review respetan el turno de las últimas 2 h
+agentrelay consulta claude "…"          # pregunta al otro en solo lectura, sobre una copia temporal
+```
+
+Al abrir una sesión nueva, un hook le enseña al orquestador el turno, las últimas notas y lo pendiente de revisar. Con `agentrelay doctor` compruebas que Antigravity está preparado.
+
+La **revisión cruzada** hace que, antes de decidir, otro modelo de una familia distinta a la del ejecutor lea el diff en solo lectura y dé un veredicto (`ok`, `dudas` o `rechazar`) que sale en el informe:
+
+```
+agentrelay set revision-cruzada selective   # off (por defecto) | selective (tareas complejas o 5 archivos o más) | always
+agentrelay set revisor claude               # antigravity (por defecto) o claude, con modelo opcional (claude:opus)
+```
+
+El revisor ve el diff completo del árbol, así que conviene tener commiteado lo que no sea de la tarea. Esquema completo en [FUNCIONAMIENTO.md](FUNCIONAMIENTO.md).
 
 ## 5. Cuando algo falla
 
