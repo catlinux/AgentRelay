@@ -269,7 +269,7 @@ const COMMANDS = {
   orden: {
     summary: 'Muestra o cambia el orden en que el enrutado automático prueba las IA.',
     usage: ['agentrelay orden', 'agentrelay orden gratis <modelo> [<modelo> …]', 'agentrelay orden pago <nombre> [<nombre> …]', 'agentrelay orden reset'],
-    description: 'Sin argumentos muestra cada IA con su estado y gasto registrado, con el estado guardado de cada cuenta de ChatGPT (OpenAI 1/2/3) bajo la entrada de ChatGPT; en un terminal interactivo permite elegir la IA de pago con un menú numerado. gratis fija los gratuitos de Antigravity (antigravity o antigravity:<modelo>) y los modelos -free de OpenCode Go; por defecto prueba Antigravity con Gemini y después con Claude Sonnet 4.6. pago acepta nombres del catálogo; ambos cambios solo afectan a tu configuración de usuario. Las tareas usan siempre la primera cuenta de ChatGPT disponible (1 → 2 → 3).',
+    description: 'Sin argumentos muestra cada IA con su estado y gasto registrado, con el estado guardado de cada cuenta de ChatGPT (OpenAI 1/2/3) bajo la entrada de ChatGPT; en un terminal interactivo permite elegir la IA de pago con un menú numerado. gratis fija los gratuitos de Antigravity (antigravity o antigravity:<modelo>) y los modelos -free de OpenCode Go; por defecto solo Antigravity con Gemini. pago acepta nombres del catálogo; ambos cambios solo afectan a tu configuración de usuario. Las tareas usan siempre la primera cuenta de ChatGPT disponible (1 → 2 → 3).',
     options: [
       ['gratis <modelo> …', 'Gratuitos en ese orden: antigravity, antigravity:<modelo> o modelos de OpenCode Go terminados en -free.'],
       ['pago <nombre> …', 'IA de pago (por defecto DeepSeek Flash de Go). Varios nombres = lista exacta; si falla la última, se detiene y se pregunta.'],
@@ -282,7 +282,7 @@ const COMMANDS = {
       ['agentrelay orden pago deepseek-pro-go', 'La IA de pago pasa a ser DeepSeek Pro por tu suscripción de Go.'],
       ['agentrelay orden pago deepseek-flash-go luna-go', 'DeepSeek Flash y, solo si falla, Luna, ambas por OpenCode Go.'],
       ['agentrelay orden gratis cat-jam longcat-2.5-preview', 'Solo esos dos gratuitos de Go, en ese orden.'],
-      ['agentrelay orden gratis antigravity antigravity:claude-sonnet-4-6', 'Prueba Antigravity con Gemini y después con Claude Sonnet 4.6.'],
+      ['agentrelay orden gratis antigravity', 'Solo Antigravity con Gemini como gratuita.'],
     ],
   },
 

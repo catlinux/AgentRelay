@@ -19,15 +19,12 @@ export function alternativesHint({ current, config, installed }) {
     lines.push('- Otra cuenta de ChatGPT para Luna: agentrelay cuenta');
   }
 
-  if (current?.type !== 'antigravity' || current?.model === 'claude-sonnet-4-6') {
+  if (current?.type !== 'antigravity') {
     if (!installed?.antigravity) {
       lines.push(`- Antigravity (cuenta de Google, cuota semanal gratuita): instálalo con ${installCommand()} y conéctalo con agentrelay login antigravity`);
     } else if (!agotada('antigravity:gemini')) {
       lines.push('- Antigravity con Gemini (cuota semanal gratuita): agentrelay use antigravity');
     }
-  }
-  if (installed?.antigravity && current?.model !== 'claude-sonnet-4-6' && !agotada('antigravity:claude')) {
-    lines.push('- Antigravity con Claude Sonnet (otro cupo semanal gratuito): agentrelay use antigravity claude-sonnet-4-6');
   }
 
   const currentModel = String(current?.model || '');

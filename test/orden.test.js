@@ -44,9 +44,8 @@ test('sin argumentos muestra el orden efectivo: Luna gratis, Antigravity gratis 
     const texto = env.texto();
     assert.match(texto, /1\. Luna · cuenta de ChatGPT \(Codex\) · gratis · disponible · sin uso registrado/);
     assert.match(texto, /2\. Antigravity · cuenta de Google \(Gemini\) · gratis · disponible · sin uso registrado/);
-    assert.match(texto, /3\. Antigravity · cuenta de Google \(claude-sonnet-4-6\) · gratis · disponible · sin uso registrado/);
-    assert.match(texto, /4\. DeepSeek Flash · suscripción de OpenCode Go · de pago · disponible · sin uso registrado/);
-    assert.doesNotMatch(texto, /5\. /);
+    assert.match(texto, /3\. DeepSeek Flash · suscripción de OpenCode Go · de pago · disponible · sin uso registrado/);
+    assert.doesNotMatch(texto, /4\. /);
   } finally { env.limpiar(); }
 });
 
@@ -127,7 +126,7 @@ test('pago con un solo nombre cambia la IA de pago y no deja otras detrás', asy
   try {
     assert.equal(await env.ejecutar('pago', 'deepseek-pro-go'), 0, env.errores.join('\n'));
     assert.deepEqual(env.config().routing.paidOrder, ['opencode:opencode-go/deepseek-v4-pro']);
-    assert.deepEqual(env.config().routing.freeOrder, ['antigravity:auto', 'antigravity:claude-sonnet-4-6']);
+    assert.deepEqual(env.config().routing.freeOrder, ['antigravity:auto']);
   } finally { env.limpiar(); }
 });
 
@@ -161,7 +160,7 @@ test('reset vuelve al orden por defecto y los comentarios del archivo se conserv
     assert.equal(await env.ejecutar('reset'), 0, env.errores.join('\n'));
     const defecto = loadConfig({ cwd: env.cwd }).config.routing;
     assert.deepEqual(env.config().routing.paidOrder, defecto.paidOrder);
-    assert.deepEqual(env.config().routing.freeOrder, ['antigravity:auto', 'antigravity:claude-sonnet-4-6']);
+    assert.deepEqual(env.config().routing.freeOrder, ['antigravity:auto']);
     assert.match(readFileSync(path.join(env.home, 'config.json'), 'utf8'), /\/\/ mi comentario/);
   } finally { env.limpiar(); }
 });

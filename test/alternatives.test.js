@@ -18,13 +18,12 @@ function conHogar(t, quota = null) {
   return process.env.AGENTRELAY_HOME;
 }
 
-test('con Luna agotada propone Antigravity (Gemini y Claude) y DeepSeek, con comandos que funcionan', (t) => {
+test('con Luna agotada propone Antigravity (Gemini) y DeepSeek, con comandos que funcionan', (t) => {
   conHogar(t);
   const hint = alternativesHint({ current: { type: 'codex', model: 'gpt-6-luna' }, config: {}, installed: { antigravity: true } });
   assert.deepEqual(hint.split('\n'), [
     'Alternativas (no se cambia nada solo; elige una):',
     '- Antigravity con Gemini (cuota semanal gratuita): agentrelay use antigravity',
-    '- Antigravity con Claude Sonnet (otro cupo semanal gratuito): agentrelay use antigravity claude-sonnet-4-6',
     '- DeepSeek de pago (Flash): agentrelay use deepseek-flash-go (necesita la suscripción de OpenCode Go)',
     'Con el enrutado automático (agentrelay set routing auto) este cambio se hace solo.',
   ]);
@@ -43,12 +42,12 @@ test('sin Antigravity instalado explica cómo instalarlo; con varias cuentas de 
   assert.doesNotMatch(hint, /agentrelay use antigravity/);
 });
 
-test('con el cupo de Gemini agotado propone solo Claude; desde Antigravity propone volver a Luna', (t) => {
+test('con el cupo de Gemini agotado no propone Antigravity; desde Antigravity propone volver a Luna', (t) => {
   conHogar(t, { exhausted: { 'antigravity:gemini': { until: new Date(Date.now() + 60_000).toISOString() } }, quotaLog: [] });
   const hint = alternativesHint({ current: { type: 'antigravity', model: 'auto' }, config: {}, installed: { antigravity: true } });
   assert.match(hint, /Luna \(cuenta de ChatGPT, cuota gratuita\): agentrelay use codex/);
-  assert.match(hint, /agentrelay use antigravity claude-sonnet-4-6/);
   assert.doesNotMatch(hint, /Antigravity con Gemini/);
+  assert.doesNotMatch(hint, /Claude/);
 });
 
 test('no sugiere pago si el ejecutor actual ya es DeepSeek', (t) => {

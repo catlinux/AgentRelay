@@ -40,7 +40,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   },
   routing: {
     mode: 'off',
-    freeOrder: ['antigravity:auto', 'antigravity:claude-sonnet-4-6'],
+    freeOrder: ['antigravity:auto'],
     paidOrder: ['opencode:opencode-go/deepseek-v4.1-flash'],
     maxSwitches: 5,
   },
@@ -57,6 +57,9 @@ export const EXECUTOR_DEFAULTS = Object.freeze({
   antigravity: { command: 'agy', provider: null, model: 'auto' },
   opencode: { command: 'opencode', provider: null, model: 'opencode/nemotron-3-ultra-free' },
 });
+// Antigravity retiró estos modelos el 30-11-2026 (el plan gratuito solo tiene Gemini).
+const ANTIGRAVITY_RETIRED_MODELS = Object.freeze(['claude-sonnet-4-6', 'claude-opus-4-6', 'gpt-oss-120b']);
+const ANTIGRAVITY_RETIRED_ENTRIES = ANTIGRAVITY_RETIRED_MODELS.map((model) => `antigravity:${model}`);
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 function isClineCommand(command) {
@@ -105,6 +108,19 @@ function migrateLayer(layer, warnings) {
   if (isObject(data.routing) && Array.isArray(data.routing.freeOrder) && data.routing.freeOrder.some((spec) => String(spec).startsWith('gemini:'))) {
     data.routing = { ...data.routing, freeOrder: data.routing.freeOrder.filter((spec) => !String(spec).startsWith('gemini:')) };
     warnings.push(`Gemini CLI se ha retirado: se ignoran sus entradas de routing.freeOrder en ${layer.origin}. Para quitar el aviso: agentrelay orden reset`);
+  }
+  // Antigravity retiró Claude 4.6 y GPT-OSS; esas entradas ya no funcionan y se ignoran con un aviso.
+  if (isObject(data.executor) && data.executor.type === 'antigravity' && ANTIGRAVITY_RETIRED_MODELS.includes(String(data.executor.model ?? '').trim())) {
+    const retirado = String(data.executor.model).trim();
+    data.executor = { ...data.executor, model: 'auto' };
+    warnings.push(`Antigravity retiró Claude 4.6 y GPT-OSS el 30-11-2026: ${layer.origin} usaba executor.model "${retirado}" y se lee como "auto". Usa Gemini: agentrelay use antigravity`);
+  }
+  if (isObject(data.routing) && Array.isArray(data.routing.freeOrder)) {
+    const retiradas = data.routing.freeOrder.filter((spec) => ANTIGRAVITY_RETIRED_ENTRIES.includes(String(spec).trim()));
+    if (retiradas.length) {
+      data.routing = { ...data.routing, freeOrder: data.routing.freeOrder.filter((spec) => !ANTIGRAVITY_RETIRED_ENTRIES.includes(String(spec).trim())) };
+      warnings.push(`Antigravity retiró Claude 4.6 y GPT-OSS el 30-11-2026: se ignoran ${retiradas.join(', ')} de routing.freeOrder en ${layer.origin}. Para quitar el aviso: agentrelay orden reset`);
+    }
   }
   layer.data = data;
   if (model) warnings.push(`Cline se ha retirado: tu configuración se ha leído como OpenCode con ${model}. Cambia el archivo ${layer.origin} (agentrelay use opencode ${model}) para quitar este aviso.`);

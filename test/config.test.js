@@ -121,7 +121,7 @@ test('routing tiene valores predeterminados y acepta valores válidos', () => {
     const defaults = loadConfig({ cwd: dir, home: path.join(dir, 'home') }).config.routing;
     assert.deepEqual(defaults, {
       mode: 'off',
-      freeOrder: ['antigravity:auto', 'antigravity:claude-sonnet-4-6'],
+      freeOrder: ['antigravity:auto'],
       paidOrder: ['opencode:opencode-go/deepseek-v4.1-flash'],
       maxSwitches: 5,
     });
@@ -253,5 +253,26 @@ test('una configuración con Gemini CLI (retirado) se lee sin fallar y avisa', (
     assert.deepEqual(result.config.routing.freeOrder, ['antigravity:auto']);
     assert.ok(result.warnings.some((w) => /Gemini CLI se ha retirado.*executor\.type/.test(w)));
     assert.ok(result.warnings.some((w) => /Gemini CLI se ha retirado.*freeOrder/.test(w)));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('una configuración con modelos retirados de Antigravity los ignora y avisa', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agentrelay-antigravity-retirado-'));
+  try {
+    writeFileSync(path.join(dir, 'agentrelay.config.json'), JSON.stringify({ routing: { freeOrder: ['antigravity:claude-sonnet-4-6', 'antigravity:auto', 'antigravity:claude-opus-4-6', 'antigravity:gpt-oss-120b'] } }));
+    const result = loadConfig({ cwd: dir, home: path.join(dir, 'home') });
+    assert.deepEqual(result.config.routing.freeOrder, ['antigravity:auto']);
+    assert.ok(result.warnings.some((w) => /Antigravity retiró Claude 4\.6 y GPT-OSS el 30-11-2026: se ignoran antigravity:claude-sonnet-4-6, antigravity:claude-opus-4-6, antigravity:gpt-oss-120b de routing\.freeOrder/.test(w)));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('un ejecutor antigravity con un modelo retirado se lee como auto y avisa', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agentrelay-antigravity-ejecutor-'));
+  try {
+    writeFileSync(path.join(dir, 'agentrelay.config.json'), JSON.stringify({ executor: { type: 'antigravity', model: 'claude-sonnet-4-6' } }));
+    const result = loadConfig({ cwd: dir, home: path.join(dir, 'home') });
+    assert.equal(result.config.executor.type, 'antigravity');
+    assert.equal(result.config.executor.model, 'auto');
+    assert.ok(result.warnings.some((w) => /Antigravity retiró Claude 4\.6 y GPT-OSS el 30-11-2026: .*executor\.model "claude-sonnet-4-6" y se lee como "auto"/.test(w)));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
