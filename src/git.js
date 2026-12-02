@@ -36,8 +36,9 @@ export async function pendingChanges(cwd) {
 /**
  * Compara el árbol de trabajo actual con la línea base, incluidos los archivos
  * nuevos. Usa un índice temporal para no modificar el índice real.
+ * Con `binary` el patch incluye los archivos binarios para que `git apply` pueda recrearlos.
  */
-export async function diffFromBase(cwd, base, tmpDir) {
+export async function diffFromBase(cwd, base, tmpDir, { binary = false } = {}) {
   const tmpIndex = path.join(tmpDir, `index-${process.pid}-${Date.now()}`);
   const env = { GIT_INDEX_FILE: tmpIndex };
   try {
@@ -48,7 +49,7 @@ export async function diffFromBase(cwd, base, tmpDir) {
     await git(cwd, ['add', '-A'], { env });
     const target = base || EMPTY_TREE;
     const names = await git(cwd, ['diff', '--cached', '--name-status', '--no-renames', target], { env });
-    const patch = await git(cwd, ['diff', '--cached', '--no-renames', '--no-color', target], { env });
+    const patch = await git(cwd, ['diff', '--cached', '--no-renames', '--no-color', ...(binary ? ['--binary'] : []), target], { env });
 
     const files = names.stdout
       .split(/\r?\n/)

@@ -155,7 +155,7 @@ export async function run({ executor, cwd, promptFile, onActivity }) {
   const stop = watchProgress(cwd, onActivity);
   let res;
   try {
-    res = await runProcess(command, args, { cwd, timeoutMs });
+    res = await runProcess(command, args, { cwd, timeoutMs, env: { AGENTRELAY_EXECUTOR: '1' } });
   } finally {
     stop();
   }

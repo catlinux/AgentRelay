@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseRateLimits } from '../src/executors/codex.js';
@@ -161,6 +161,17 @@ test('antigravity: la comprobación del modelo acepta auto y los ids de agy mode
   assert.equal((await checkExecutorModel({ type: 'antigravity', model: 'auto' }, { adapter })).ok, true);
   assert.equal((await checkExecutorModel({ type: 'antigravity', model: 'claude-sonnet-4-6' }, { adapter })).ok, true);
   assert.equal((await checkExecutorModel({ type: 'antigravity', model: 'claude-sonnet' }, { adapter })).ok, false);
+});
+
+test('antigravity: el proceso del ejecutor lleva AGENTRELAY_EXECUTOR=1', async (t) => {
+  const { run } = await import('../src/executors/antigravity.js');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'agentrelay-antigravity-env-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const script = path.join(dir, 'fake-agy.mjs');
+  writeFileSync(script, "console.log(JSON.stringify({ status: 'SUCCESS', response: String(process.env.AGENTRELAY_EXECUTOR) }));\n");
+  const result = await run({ executor: { command: [process.execPath, script], model: 'auto' }, cwd: dir, promptFile: 'prompt.md' });
+  assert.equal(result.ok, true);
+  assert.equal(result.text, '1');
 });
 
 test('antigravity: se busca agy donde lo deja su instalador en cada sistema y el aviso de instalación es el de ese sistema', async () => {
