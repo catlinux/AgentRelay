@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { COMPLEXITIES, POLICY_REVIEWS, SELF_REVIEW_MODES } from './policy.js';
+import { COMPLEXITIES, CROSS_REVIEW_MODES, POLICY_REVIEWS, SELF_REVIEW_MODES } from './policy.js';
 
 export const CONFIG_FILE = 'agentrelay.config.json';
 export const LOCAL_CONFIG_FILE = 'agentrelay.config.local.json';
@@ -226,7 +226,7 @@ const KNOWN = {
   executor: ['type', 'command', 'provider', 'model', 'thinking', 'timeoutSeconds', 'extraArgs', 'network', 'sandbox', 'apiFallback'],
   validation: ['commands', 'timeoutSeconds'],
   routing: ['mode', 'freeOrder', 'paidOrder', 'maxSwitches', 'antigravityPlan'],
-  policy: ['review', 'maxRetries', 'autoFix', 'requireValidation', 'selfReview', 'skipPassMaxFiles'],
+  policy: ['review', 'maxRetries', 'autoFix', 'requireValidation', 'selfReview', 'skipPassMaxFiles', 'crossReview', 'crossReviewer'],
   'policy.selfReview': COMPLEXITIES,
   report: ['maxDiffChars', 'maxOutputChars'],
 };
@@ -322,6 +322,8 @@ export function loadConfig({ cwd = process.cwd(), configPath, overrides, home } 
   for (const key of ['report.maxDiffChars', 'report.maxOutputChars']) { const n = config.report[key.split('.')[1]]; if (!Number.isInteger(n) || n <= 0) invalid(key, 'debe ser un entero positivo'); }
   if (!Array.isArray(config.validation.commands) || !config.validation.commands.every((v) => typeof v === 'string')) invalid('validation.commands', 'debe ser una lista de textos');
   if (config.policy.review !== undefined && !POLICY_REVIEWS.includes(config.policy.review)) invalid('policy.review', `debe ser ${POLICY_REVIEWS.join(', ')}`);
+  if (config.policy.crossReview !== undefined && !CROSS_REVIEW_MODES.includes(config.policy.crossReview)) invalid('policy.crossReview', `debe ser ${CROSS_REVIEW_MODES.join(', ')}`);
+  if (config.policy.crossReviewer !== undefined && !(typeof config.policy.crossReviewer === 'string' && /^(antigravity|claude)(:\S+)?$/.test(config.policy.crossReviewer))) invalid('policy.crossReviewer', 'debe ser antigravity, antigravity:modelo, claude o claude:modelo');
   if (config.policy.maxRetries !== undefined && (!Number.isInteger(config.policy.maxRetries) || config.policy.maxRetries < 0)) invalid('policy.maxRetries', 'debe ser un entero mayor o igual que 0');
   for (const key of ['autoFix', 'requireValidation']) if (config.policy[key] !== undefined && typeof config.policy[key] !== 'boolean') invalid(`policy.${key}`, 'debe ser booleano');
   if (config.policy.selfReview !== undefined) {

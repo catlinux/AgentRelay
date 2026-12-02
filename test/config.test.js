@@ -100,6 +100,8 @@ test('valida estrictamente las familias de opciones y señala el archivo y la cl
       [{ policy: { requireValidation: 1 } }, 'policy.requireValidation'],
       [{ policy: { selfReview: { normal: 'high' } } }, 'policy.selfReview.normal'],
       [{ policy: { skipPassMaxFiles: -1 } }, 'policy.skipPassMaxFiles'],
+      [{ policy: { crossReview: 'siempre' } }, 'policy.crossReview'],
+      [{ policy: { crossReviewer: 'gemini:pro' } }, 'policy.crossReviewer'],
       [{ routing: [] }, 'routing'],
       [{ routing: { mode: 'manual' } }, 'routing.mode'],
       [{ routing: { freeOrder: ['codex:model'] } }, 'routing.freeOrder'],

@@ -81,6 +81,8 @@ export function configTemplate({ scope } = {}) {
     for (const complexity of ['trivial', 'normal', 'complex']) lines.push(...option(complexity, defaults.selfReview[complexity], `Modo de self-review para tareas ${complexity}.`, 'none, inline o pass', 'usa pass cuando quieras una segunda pasada de revisión.', '      '));
     lines.push('  // },');
     lines.push(...option('skipPassMaxFiles', defaults.skipPassMaxFiles, 'Máximo de archivos para omitir una pasada redundante si las validaciones pasan.', 'entero mayor o igual que 0', 'sube el umbral para evitar pasadas en cambios pequeños.', '    '));
+    lines.push(...option('crossReview', defaults.crossReview, 'Otro modelo de otra familia revisa en solo lectura el resultado del ejecutor antes que tú.', 'off, selective o always', 'usa selective para revisar solo tareas complejas o cambios grandes.', '    '));
+    lines.push(...option('crossReviewer', defaults.crossReviewer, 'Revisor de la revisión cruzada: Antigravity o Claude Code, con modelo opcional.', 'antigravity, antigravity:<modelo>, claude o claude:<modelo>', 'elige una familia distinta de la del ejecutor.', '    '));
     lines.push('  // },');
   }
 

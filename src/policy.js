@@ -1,5 +1,5 @@
 // Políticas de orquestación: qué hace cada nivel y cuándo se usa la
-// self-review del ejecutor o la revisión del orquestador.
+// self-review del ejecutor, la revisión del orquestador o la revisión cruzada.
 //
 // Modos de self-review:
 //   none   -> el ejecutor implementa y devuelve el resultado.
@@ -12,10 +12,16 @@
 //   on-failure -> solo ante bloqueos, fallos o señales graves.
 //   selective  -> cuando hay señales de riesgo.
 //   always     -> siempre.
+//
+// Revisión cruzada (otro modelo de otra familia revisa el resultado):
+//   off       -> no se ejecuta.
+//   selective -> tareas complejas o cambios de 5 archivos o más.
+//   always    -> siempre que haya cambios.
 
 export const SELF_REVIEW_MODES = ['none', 'inline', 'pass'];
 export const COMPLEXITIES = ['trivial', 'normal', 'complex'];
 export const POLICY_REVIEWS = ['on-failure', 'selective', 'always'];
+export const CROSS_REVIEW_MODES = ['off', 'selective', 'always'];
 
 // Política única de orquestación. Cada valor se puede sustituir con la sección
 // "policy" de la configuración.
@@ -27,6 +33,8 @@ export const POLICY = Object.freeze({
   requireValidation: false,
   selfReview: { trivial: 'none', normal: 'inline', complex: 'pass' },
   skipPassMaxFiles: 1,
+  crossReview: 'off',
+  crossReviewer: 'antigravity',
 });
 
 // Número de archivos modificados a partir del cual la revisión selectiva se activa.
@@ -86,4 +94,19 @@ export function decideReview(policy, task, outcome) {
 
   if (policy.review === 'always') reasons.unshift('la política revisa siempre');
   return { required, reasons };
+}
+
+/**
+ * ¿Se lanza la revisión cruzada? Devuelve el motivo para que el informe explique
+ * la decisión.
+ */
+export function decideCrossReview(policy, task, { changedFiles } = {}) {
+  const files = Number.isFinite(changedFiles) ? changedFiles : 0;
+  if (policy.crossReview === 'off') return { run: false, reason: 'revisión cruzada desactivada' };
+  if (files === 0) return { run: false, reason: 'no hay cambios que revisar' };
+  if (policy.crossReview === 'always') return { run: true, reason: 'la política revisa siempre' };
+  if (policy.crossReview !== 'selective') return { run: false, reason: `modo ${policy.crossReview ?? 'off'}` };
+  if (task?.complexity === 'complex') return { run: true, reason: 'tarea compleja' };
+  if (files >= SELECTIVE_REVIEW_FILES) return { run: true, reason: `${files} archivos modificados` };
+  return { run: false, reason: 'cambio pequeño y sencillo' };
 }
