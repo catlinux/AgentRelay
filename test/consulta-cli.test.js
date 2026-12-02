@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -103,6 +103,86 @@ test('agentrelay help consulta muestra la ayuda', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /agentrelay consulta: Pregunta al otro orquestador en solo lectura\./);
     assert.match(result.stdout, /--model <modelo>/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Claude Code simulado que guarda el prompt recibido y responde con un veredicto.
+function fakeClaude(dir, promptFile) {
+  const script = path.join(dir, 'fake-claude.mjs');
+  writeFileSync(script, [
+    "import { readFileSync, writeFileSync } from 'node:fs';",
+    "const prompt = readFileSync('.agentrelay-consulta.md', 'utf8');",
+    'writeFileSync(process.env.FAKE_CLAUDE_PROMPT, prompt);',
+    "const texto = 'He revisado el cambio.\\n```json\\n{\"veredicto\":\"dudas\",\"problemas\":[\"falta un test\"],\"riesgos\":[\"ninguno\"]}\\n```';",
+    "console.log(JSON.stringify({ result: texto, is_error: false }));",
+  ].join('\n'));
+  const bin = path.join(dir, process.platform === 'win32' ? 'fake-claude.cmd' : 'fake-claude');
+  if (process.platform === 'win32') writeFileSync(bin, `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`);
+  else {
+    writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`);
+    chmodSync(bin, 0o755);
+  }
+  return { bin, promptFile };
+}
+
+function runConsultaConClaude(args, cwd, claude) {
+  return spawnSync(process.execPath, [BIN, ...args], {
+    cwd,
+    encoding: 'utf8',
+    input: '',
+    env: {
+      ...process.env,
+      AGENTRELAY_NO_MIGRATE: '1',
+      AGENTRELAY_NO_STATE: '1',
+      AGENTRELAY_HOME: path.join(cwd, 'agentrelay-home'),
+      CLAUDE_CODE_EXECPATH: claude.bin,
+      FAKE_CLAUDE_PROMPT: claude.promptFile,
+    },
+  });
+}
+
+test('consulta claude --diff: envía el diff dentro del prompt y muestra el veredicto', () => {
+  const dir = makeRepo();
+  try {
+    writeFileSync(path.join(dir, 'base.txt'), 'uno\ndos\n');
+    git(dir, 'commit', '-q', '-am', 'cambio');
+    const claude = fakeClaude(dir, path.join(dir, 'prompt-recibido.txt'));
+
+    const result = runConsultaConClaude(['consulta', 'claude', '--diff', 'HEAD~1..HEAD', 'audita este cambio'], dir, claude);
+    assert.equal(result.status, 0, result.stderr);
+
+    const prompt = readFileSync(claude.promptFile, 'utf8');
+    assert.match(prompt, /audita este cambio/);
+    assert.match(prompt, /^\+dos$/m);
+    assert.match(result.stdout, /Veredicto: dudas/);
+    assert.match(result.stdout, /Problemas:\n- falta un test/);
+    assert.match(result.stdout, /Riesgos:\n- ninguno/);
+
+    const json = runConsultaConClaude(['consulta', 'claude', '--diff', 'HEAD~1..HEAD', '--json', 'audita este cambio'], dir, claude);
+    assert.equal(json.status, 0, json.stderr);
+    const salida = JSON.parse(json.stdout);
+    assert.equal(salida.veredicto.veredicto, 'dudas');
+    assert.deepEqual(salida.veredicto.problemas, ['falta un test']);
+    assert.equal(salida.diff.que, 'HEAD~1..HEAD');
+    assert.ok(salida.diff.caracteres > 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('consulta --diff: un valor que empieza por guion o una referencia inexistente dan un error claro', () => {
+  const dir = makeRepo();
+  try {
+    const claude = fakeClaude(dir, path.join(dir, 'prompt-recibido.txt'));
+    const guion = runConsultaConClaude(['consulta', 'claude', '--diff=-x', 'audita'], dir, claude);
+    assert.equal(guion.status, 1);
+    assert.match(guion.stderr, /Valor no admitido para --diff: -x/);
+
+    const inexistente = runConsultaConClaude(['consulta', 'claude', '--diff', 'no-existe', 'audita'], dir, claude);
+    assert.equal(inexistente.status, 1);
+    assert.match(inexistente.stderr, /No se pudo obtener el diff de no-existe/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { consultar, INSTRUCCIONES_CONSULTA, resolverClaude } from '../src/consulta.js';
+import { consultar, INSTRUCCIONES_CONSULTA, obtenerDiff, resolverClaude } from '../src/consulta.js';
 import { installHint } from '../src/executors/antigravity.js';
+import { git, makeRepo } from './helpers.js';
 
 const INSTRUCCION = 'Lee y sigue las instrucciones del archivo .agentrelay-consulta.md de la carpeta actual y responde.';
 
@@ -198,4 +199,49 @@ test('consulta antigravity: una respuesta vacía con acciones denegadas es un fa
   const res2 = await consultar({ con: 'antigravity', pregunta: 'x', cwd, run: vacia });
   assert.equal(res2.ok, false);
   assert.match(res2.error, /no devolvió ninguna respuesta/);
+});
+
+test('obtenerDiff: pendiente, un commit, un rango y un id de ejecución', async (t) => {
+  const repo = makeRepo();
+  t.after(() => repo.cleanup());
+  const check = path.join(repo.dir, 'check.js');
+  const original = readFileSync(check, 'utf8');
+
+  await assert.rejects(obtenerDiff({ root: repo.dir, que: 'pendiente' }), /No hay cambios que auditar/);
+
+  writeFileSync(check, `${original}// línea nueva\n`);
+  const pendiente = await obtenerDiff({ root: repo.dir, que: 'pendiente' });
+  assert.match(pendiente, /diff --git a\/check\.js b\/check\.js/);
+  assert.match(pendiente, /^\+.*línea nueva$/m);
+
+  git(repo.dir, 'commit', '-q', '-am', 'cambio');
+  const deCommit = await obtenerDiff({ root: repo.dir, que: 'HEAD' });
+  assert.match(deCommit, /^\+.*línea nueva$/m);
+
+  const deRango = await obtenerDiff({ root: repo.dir, que: 'HEAD~1..HEAD' });
+  assert.match(deRango, /^\+.*línea nueva$/m);
+
+  // El primer commit se compara con el árbol vacío y también devuelve su diff.
+  const primerCommit = git(repo.dir, 'rev-list', '--max-parents=0', 'HEAD').trim();
+  const dePrimero = await obtenerDiff({ root: repo.dir, que: primerCommit });
+  assert.match(dePrimero, /check\.js/);
+
+  const id = '20260101-120000-abcd';
+  const dirEjecucion = path.join(repo.dir, '.agentrelay', 'runs', id);
+  mkdirSync(dirEjecucion, { recursive: true });
+  writeFileSync(path.join(dirEjecucion, 'diff.patch'), 'diff --git a/x b/x\n');
+  assert.equal(await obtenerDiff({ root: repo.dir, que: id }), 'diff --git a/x b/x\n');
+});
+
+test('obtenerDiff: rechaza valores que empiezan por guion, vacíos, refs o ids inexistentes', async (t) => {
+  const repo = makeRepo();
+  t.after(() => repo.cleanup());
+
+  await assert.rejects(obtenerDiff({ root: repo.dir, que: '-x' }), /Valor no admitido para --diff: -x/);
+  await assert.rejects(obtenerDiff({ root: repo.dir, que: '   ' }), /Indica qué diff quieres/);
+  await assert.rejects(obtenerDiff({ root: repo.dir, que: 'no-existe' }), /No se pudo obtener el diff de no-existe/);
+  await assert.rejects(
+    obtenerDiff({ root: repo.dir, que: '20260101-120000-abcd' }),
+    /No existe el diff de la ejecución 20260101-120000-abcd/,
+  );
 });

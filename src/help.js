@@ -177,16 +177,18 @@ const COMMANDS = {
   },
   consulta: {
     summary: 'Pregunta al otro orquestador en solo lectura.',
-    usage: ['agentrelay consulta <antigravity|claude> [--model <modelo>] <pregunta…>'],
-    description: 'Pregunta a Antigravity o a Claude Code sobre una copia temporal del repositorio, fuera de tu carpeta: incluye los cambios sin confirmar y se borra al terminar. El consultado trabaja en solo lectura y no puede cambiar nada, pero la consulta gasta la cuota de quien responde.',
+    usage: ['agentrelay consulta <antigravity|claude> [--model <modelo>] [--diff <qué>] <pregunta…>'],
+    description: 'Pregunta a Antigravity o a Claude Code sobre una copia temporal del repositorio, fuera de tu carpeta: incluye los cambios sin confirmar y se borra al terminar. El consultado trabaja en solo lectura y no puede cambiar nada, pero la consulta gasta la cuota de quien responde. Con --diff <qué>, el diff elegido va dentro del prompt (el consultado no puede ejecutar git) y se muestra el veredicto estructurado que devuelva.',
     options: [
       ['--model <modelo>', 'Modelo del consultado (por ejemplo, opus o claude-sonnet).'],
+      ['--diff <qué>', 'Incluye en el prompt el diff de pendiente, de un id de ejecución, de un commit o de un rango A..B.'],
       ['--json', 'Imprime la respuesta y sus datos en JSON.'],
       ['--cwd <dir>', 'Indica el repositorio de trabajo.'],
     ],
     examples: [
       ['agentrelay consulta antigravity "¿Ves algún riesgo en el diseño de src/router.js?"', 'Pregunta a Antigravity sobre el estado actual del repositorio.'],
       ['agentrelay consulta claude --model opus "Revisa el plan de .agents/plans/x.PLAN.md"', 'Pregunta a Claude Code con un modelo concreto.'],
+      ['agentrelay consulta claude --diff HEAD~1..HEAD "audita este cambio"', 'Pide a Claude Code que audite el diff del último commit.'],
     ],
   },
   doctor: {

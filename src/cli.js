@@ -34,7 +34,8 @@ import { VERSION } from './version.js';
 import { watchRuns } from './watch.js';
 import { cmdUse } from './use.js';
 import { cmdOrden } from './orden.js';
-import { consultarSobreCopia } from './consulta.js';
+import { consultarSobreCopia, obtenerDiff } from './consulta.js';
+import { leerVeredicto, promptRevision } from './revision-cruzada.js';
 import { cmdCuota } from './cuota.js';
 import { cmdCuenta } from './cuenta-cmd.js';
 import { cuentaActiva, quotaIdCuenta } from './cuentas.js';
@@ -181,6 +182,7 @@ const OPTIONS = {
   models: { type: 'string' },
   model: { type: 'string' },
   runs: { type: 'string' },
+  diff: { type: 'string' },
   'no-apply': { type: 'boolean' },
   revert: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
@@ -493,11 +495,26 @@ async function cmdConsulta(positionals, values) {
   if ((!pregunta || pregunta === '-') && !process.stdin.isTTY) pregunta = await leerPreguntaStdin();
   if (!pregunta) throw new Error(USO_CONSULTA);
   const root = await resolveRoot(values);
+  let patch = null;
+  let preguntaEnviada = pregunta;
+  if (values.diff) {
+    patch = await obtenerDiff({ root, que: values.diff });
+    const { config } = loadConfig({ cwd: root, configPath: values.config });
+    preguntaEnviada = promptRevision({
+      task: { objective: pregunta },
+      patch,
+      maxDiffChars: config.report?.maxDiffChars,
+    });
+  }
   const nombre = con === 'antigravity' ? 'Antigravity' : 'Claude Code';
   process.stderr.write(`Consultando a ${nombre} en una copia temporal del repositorio (solo lectura)…\n`);
-  const res = await consultarSobreCopia({ root, con, modelo: values.model, pregunta });
+  const res = await consultarSobreCopia({ root, con, modelo: values.model, pregunta: preguntaEnviada });
+  const veredicto = patch ? leerVeredicto(res.texto) : null;
   if (values.json) {
-    process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
+    const salida = patch
+      ? { ...res, veredicto, diff: { que: values.diff, caracteres: patch.length } }
+      : res;
+    process.stdout.write(`${JSON.stringify(salida, null, 2)}\n`);
     return res.ok ? 0 : 1;
   }
   if (!res.ok) {
@@ -505,6 +522,12 @@ async function cmdConsulta(positionals, values) {
     return 1;
   }
   process.stdout.write(res.texto.endsWith('\n') ? res.texto : `${res.texto}\n`);
+  if (veredicto) {
+    const lineas = [`Veredicto: ${veredicto.veredicto}`];
+    if (veredicto.problemas.length) lineas.push('Problemas:', ...veredicto.problemas.map((item) => `- ${item}`));
+    if (veredicto.riesgos.length) lineas.push('Riesgos:', ...veredicto.riesgos.map((item) => `- ${item}`));
+    process.stdout.write(`${lineas.join('\n')}\n`);
+  }
   return 0;
 }
 

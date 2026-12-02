@@ -2,12 +2,12 @@
 // El prompt va en un archivo dentro de la carpeta de trabajo porque la línea de
 // órdenes de Windows tiene un límite de 8191 caracteres.
 
-import { rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { conCopiaTemporal } from './copia-temporal.js';
 import { diffFromBase, head } from './git.js';
 import { runProcess } from './proc.js';
-import { ensureWorkspace, workspaceDir } from './store.js';
+import { ensureWorkspace, runDir, workspaceDir } from './store.js';
 import { commandParts, installHint, parseOutput } from './executors/antigravity.js';
 import { resolverClaude } from './executors/claude.js';
 
@@ -130,6 +130,50 @@ export async function consultar({
   } finally {
     rmSync(archivo, { force: true });
   }
+}
+
+/**
+ * Texto del diff que se pide con `agentrelay consulta --diff <qué>`.
+ * `qué` puede ser "pendiente", un id de ejecución, un commit o un rango A..B.
+ */
+export async function obtenerDiff({ root, que } = {}) {
+  const valor = String(que ?? '').trim();
+  if (!valor) throw new Error('Indica qué diff quieres: pendiente, un id de ejecución, un commit o un rango A..B');
+  // Un valor que empieza por guion se colaría como opción de git.
+  if (valor.startsWith('-')) throw new Error(`Valor no admitido para --diff: ${valor}`);
+
+  if (valor === 'pendiente') {
+    const base = await head(root);
+    ensureWorkspace(root);
+    const { patch } = await diffFromBase(root, base, path.join(workspaceDir(root), 'tmp'), { binary: true });
+    return validarDiff(patch, 'los cambios pendientes');
+  }
+
+  if (/^\d{8}-\d{6}-[0-9a-f]{4}$/.test(valor)) {
+    const archivo = path.join(runDir(root, valor), 'diff.patch');
+    if (!existsSync(archivo)) throw new Error(`No existe el diff de la ejecución ${valor}`);
+    return validarDiff(readFileSync(archivo, 'utf8'), `la ejecución ${valor}`);
+  }
+
+  const esRango = valor.includes('..');
+  const args = esRango ? ['diff', '--no-color', valor] : ['show', '--format=', '--no-color', valor];
+  return validarDiff(await gitDiff(root, args, valor), valor);
+}
+
+function validarDiff(texto, que) {
+  const diff = String(texto ?? '');
+  if (!diff.trim()) throw new Error(`No hay cambios que auditar en ${que}`);
+  return diff;
+}
+
+async function gitDiff(root, args, que) {
+  const res = await runProcess('git', args, { cwd: root, windowsShell: false, timeoutMs: 120_000 });
+  if (res.error) throw new Error(`No se puede ejecutar git: ${res.error.message}`);
+  if (res.code !== 0) {
+    const detalle = res.stderr.trim() || `git terminó con código ${res.code}`;
+    throw new Error(`No se pudo obtener el diff de ${que}: ${detalle}`);
+  }
+  return res.stdout;
 }
 
 /**
