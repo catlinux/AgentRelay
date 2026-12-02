@@ -21,6 +21,9 @@ Necesitan al usuario en casa o una clave:
 - [ ] **Varias cuentas de OpenCode: completar.** Hecho el núcleo (`src/cuentas-opencode.js` y la rotación en el orquestador). Falta lo de `.agents/plans/cuentas-opencode/cuentas-opencode.PLAN.md`: `agentrelay cuenta opencode`, documentación y corregir docs/DISENO.md. Después, comprobar con un agotamiento real el texto del error de OpenCode Go.
 - [x] El test de `alternatives` «sin Antigravity instalado explica cómo instalarlo…» falla en Windows: espera la orden de Linux (`install.sh | bash`).
 
+- [ ] **Claude Sonnet 4.6 ya no existe en Antigravity (retirado el 2026-11-30; el plan gratuito se queda sin Claude)**, pero sigue en `routing.freeOrder` por defecto, en `alternatives.js`, en `help.js` y en la documentación. Ver paso 0 de `.agents/plans/antigravity-orquestador/antigravity-orquestador.ESTUDIO.md`.
+- [ ] Decidir si se contrata Google AI Pro para usar Antigravity como ejecutor fuerte, revisor cruzado y orquestador alternativo: estudio en `.agents/plans/antigravity-orquestador/antigravity-orquestador.ESTUDIO.md`.
+
 Mejoras acordadas:
 
 - [ ] Una cuenta de ChatGPT creada sin completar el inicio de sesión (p. ej. al cortar `cuenta nueva openai`) queda en la lista: `orden` y `status` la muestran «Disponible» y `cuota` sugiere `agentrelay login` en lugar de `agentrelay cuenta openai <n>`.
