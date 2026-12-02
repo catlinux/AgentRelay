@@ -1,6 +1,6 @@
 # AgentRelay — Diseño
 
-Contexto de fondo del proyecto. Las reglas de actuación del orquestador están en `AGENTS.md`; lo pendiente, en `TODO.md`; lo hecho, en `CHANGELOG.md`.
+Contexto de fondo del proyecto. Las reglas de actuación del orquestador están en `AGENTS.md`; lo pendiente, en `TODO.md`; lo hecho, en `CHANGELOG.md`. El esquema visual del sistema está en [FUNCIONAMIENTO.md](FUNCIONAMIENTO.md).
 
 ## Propósito y objetivo económico
 
@@ -15,7 +15,7 @@ Una sola política, ajustable con la sección `policy` de la configuración (có
 - autorrevisión según la complejidad de la tarea: ninguna (trivial), en el propio prompt (normal) o en una segunda pasada (compleja) (`selfReview`);
 - `requireValidation` exige validaciones objetivas.
 
-Más ahorro o más supervisión se consiguen ajustando esos valores. El ejecutor devuelve un informe estructurado (estado, resumen, archivos, pruebas, problemas, dudas, escalado) en lugar de depender de texto libre; si falta, el informe lo avisa.
+Más ahorro o más supervisión se consiguen ajustando esos valores. La revisión cruzada, opcional, añade el veredicto de un revisor de otra familia de modelos (`crossReview` y `crossReviewer`; ver «Revisión cruzada»). El ejecutor devuelve un informe estructurado (estado, resumen, archivos, pruebas, problemas, dudas, escalado) en lugar de depender de texto libre; si falta, el informe lo avisa.
 
 ## Comandos
 
@@ -23,16 +23,27 @@ Cada comando se llama igual en el terminal (`agentrelay <comando>`) y en el chat
 
 ## IA gratuitas
 
-Las gratuitas son de cuenta, no de proveedor anónimo: Luna (Codex con la cuenta de ChatGPT) y Antigravity (`agy` con la cuenta de Google, cupos semanales para Gemini y para Claude/GPT). Gemini CLI y los gratuitos de OpenCode Go se retiraron: el primero porque Google lo cerró para cuentas personales, los segundos por su mala calidad (con ellos se fue `agentrelay evaluar`, que los medía). `src/quota-state.js` guarda la cuota agotada en `~/.agentrelay/quota.json`, hasta la hora indicada por el error o con reintento a los 10, 30 y 60 minutos. La cuota de Luna se lee en directo de Codex (`src/cuota.js`); la de Antigravity no se puede consultar desde fuera. El cambio automático de ejecutor solo ocurre si el usuario activa `routing.mode: "auto"`.
+Las gratuitas son de cuenta, no de proveedor anónimo: Luna (Codex con la cuenta de ChatGPT) y Antigravity (`agy` con la cuenta de Google, cupos semanales para Gemini y, con plan Pro, para Claude Sonnet 5.5). Gemini CLI y los gratuitos de OpenCode Go se retiraron: el primero porque Google lo cerró para cuentas personales, los segundos por su mala calidad (con ellos se fue `agentrelay evaluar`, que los medía). `src/quota-state.js` guarda la cuota agotada en `~/.agentrelay/quota.json`, hasta la hora indicada por el error o con reintento a los 10, 30 y 60 minutos. La cuota de Luna se lee en directo de Codex (`src/cuota.js`); la de Antigravity no se puede consultar desde fuera. El cambio automático de ejecutor solo ocurre si el usuario activa `routing.mode: "auto"`.
 
 ## Enrutado
 
-Con `routing.mode: "auto"`, `src/router.js` ordena primero Luna con cuota gratuita, después las gratuitas de `routing.freeOrder` (por defecto Antigravity con Gemini y con Claude Sonnet 4.6) y por último la de pago de `routing.paidOrder` (por defecto solo DeepSeek V4.1 Flash de OpenCode Go; se cambia con `agentrelay orden pago`). Cada gratuita se prueba dos veces seguidas (con 5 s de pausa) si falla por cuota, saldo, límite de velocidad o un fallo pasajero de conexión, y a la segunda salta a la siguiente; si el error ya dice cuándo se restablece la cuota, salta sin reintentar. La IA de pago se prueba hasta tres veces (pausas de 5 y 15 s) solo ante un fallo pasajero (límite de velocidad, red, 502/503/504, saturación); un error definitivo (saldo insuficiente, credenciales, modelo inexistente) la detiene a la primera. Si la IA de pago sigue fallando, la tarea se detiene y se te pregunta qué IA usar: nunca continúa sola con otra. El mensaje de parada pide al orquestador preguntar al usuario qué IA usar.
+Con `routing.mode: "auto"`, `src/router.js` ordena primero Luna con cuota gratuita, después las gratuitas de `routing.freeOrder` (por defecto solo Antigravity con Gemini; con `routing.antigravityPlan: pro` se añade Claude Sonnet 5.5, `claude-sonnet-5-5`, aún sin verificar con una cuenta Pro) y por último la de pago de `routing.paidOrder` (por defecto solo DeepSeek V4.1 Flash de OpenCode Go; se cambia con `agentrelay orden pago`). Cada gratuita se prueba dos veces seguidas (con 5 s de pausa) si falla por cuota, saldo, límite de velocidad o un fallo pasajero de conexión, y a la segunda salta a la siguiente; si el error ya dice cuándo se restablece la cuota, salta sin reintentar. La IA de pago se prueba hasta tres veces (pausas de 5 y 15 s) solo ante un fallo pasajero (límite de velocidad, red, 502/503/504, saturación); un error definitivo (saldo insuficiente, credenciales, modelo inexistente) la detiene a la primera. Si la IA de pago sigue fallando, la tarea se detiene y se te pregunta qué IA usar: nunca continúa sola con otra. El mensaje de parada pide al orquestador preguntar al usuario qué IA usar.
 `src/orchestrator.js` puede cambiar de entrada a mitad de tarea sin consumir reintentos, hasta `routing.maxSwitches` cambios.
 Credenciales o un modelo no disponible también hacen pasar a la siguiente entrada, solo para esa ejecución.
 Cada tarea nueva vuelve a probar las entradas gratuitas desde el principio.
 El aviso de privacidad solo informa; no altera el orden.
 Antes de cambiar de proveedor se agotan sus cuentas (`src/identidades.js`): en ChatGPT, hasta tres, siempre la primera disponible (1 → 2 → 3), sin consultar una agotada hasta su fecha de recuperación y con un único perfil de API, porque rotar claves de API es lo que las condiciones de OpenAI más se acercan a prohibir; en OpenCode, las credenciales de la integración en orden circular. `status` y `orden` leen solo el registro guardado; el resumen de la primera tarea del día (`src/resumen-cuentas.js`) sí consulta las que constan disponibles, porque «sin registro» no significa que les quede; las fechas salen del servidor o del error y, si no las hay, se indica que la espera es estimada.
+
+## Varios orquestadores
+
+Claude Code y Antigravity pueden ser orquestadores; `src/orquestador.js` los detecta (`ANTIGRAVITY_AGENT` → antigravity, `CLAUDECODE=1` → claude-code, si no terminal, y `AGENTRELAY_ORQUESTADOR` manda sobre ambas). Se coordinan con archivos en `.agentrelay/`: `turno.json` (quién trabaja; `run` y `review` se niegan si el otro tiene el turno con actividad en las últimas 2 h, y `agentrelay turno tomar` lo quita), `notas.jsonl` (`agentrelay nota`) y `runs/` (cada ejecución guarda qué orquestador la lanzó y quién la revisó).
+Un hook `SessionStart` (Claude Code y Antigravity, `agentrelay hook --antigravity`) inyecta al abrir sesión el turno, las notas y lo pendiente; no responde con `AGENTRELAY_EXECUTOR=1`. `agentrelay setup --antigravity` prepara `~/.gemini/config` (GEMINI.md, skill agentrelay y hooks; código en `src/antigravity-setup.js`).
+`agentrelay consulta <antigravity|claude>` (`src/consulta.js`) pregunta al otro orquestador en solo lectura sobre una copia temporal del repositorio (`src/copia-temporal.js`, worktree desacoplado en el directorio temporal del sistema que se borra siempre).
+
+## Revisión cruzada
+
+Opcional (`src/revision-cruzada.js`): `policy.crossReview` vale off (por defecto), selective (tarea compleja o de 5 archivos o más) o always, y `policy.crossReviewer` elige antigravity o claude, con modelo opcional y antigravity por defecto; se cambian con `agentrelay set revision-cruzada <off|selective|always>` y `agentrelay set revisor`.
+El revisor es de otra familia de modelos que el ejecutor (si coinciden, cambia al otro), trabaja en la copia temporal con el diff y devuelve un veredicto JSON ok|dudas|rechazar con problemas y riesgos que sale en el informe y en watch; `rechazar` reabre una tarea aceptada y, si el revisor falla, se anota y la tarea sigue.
 
 ## Configuración, plataformas y versiones
 
