@@ -113,6 +113,8 @@ Versión: en este repo no se sube sin permiso; todo va a «Sin publicar» del `C
 | 9 | Turno: `.agentrelay/turno`, aviso en `run` y `agentrelay turno [tomar\|soltar]`; protocolo de relevo en `PROJECT_BLOCK` | `src/cli.js`, `src/orchestrator.js`, `src/instructions.js`, tests | Aviso al lanzar `run` con el turno de otro; tests | AgentRelay, esfuerzo medio | No |
 | 10 | `agentrelay consulta gemini` (solo lectura, worktree temporal reutilizando el del paso 4) | `src/cli.js`, `src/executors/antigravity.js`, tests | Respuesta devuelta sin cambios en el repo del usuario | AgentRelay, esfuerzo medio, tras el paso 4 | Recomendable |
 
+**Estado (2026-12-02):** hechos los pasos 0, 2, 3, 4, 5, 6, 8, 9 y 10 (tests en verde, probados en real: `setup --antigravity`, `consulta` en ambos sentidos y revisión cruzada con Antigravity como revisor). Pendientes: el paso 1 (comprobar a mano con una cuenta Pro; sin cuenta Pro no se puede) y el paso 7 (repo `dotclaude`, permiso aparte). Detalle en `TODO.md` y `docs/FUNCIONAMIENTO.md`.
+
 El paso 0 conviene hacerlo ya; los pasos 3-4 aportan valor aunque no contrates Pro (revisión cruzada con Luna o Gemini gratuito).
 
 ## 8. Diseño definitivo (decidido el 2026-12-02)

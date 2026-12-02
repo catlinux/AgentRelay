@@ -12,6 +12,10 @@ Necesitan al usuario en casa o una clave:
 - [ ] Probar el flujo de un usuario nuevo (clon limpio, sin configuración previa) y dejarlo documentado. Windows y Linux (Debian) probados en la 0.0.2; falta rehacerlo con la 0.2.
 - [ ] Comprobar en Linux (Debian y VPS) que `executor.network` abre la red del sandbox de Codex; en Windows ya está probado.
 - [ ] **Antigravity: primera tarea real revisada** con `agentrelay use antigravity` (la del Cofre de Kolkar quedó a medias): comprobar el informe, que `watch` muestra los archivos que cambia y el texto real del error cuando se agota un cupo semanal. Después, probar Claude Sonnet 4.6 (`agentrelay use antigravity claude-sonnet-4-6`).
+- [ ] **Antigravity con cuenta Google AI Pro:** comprobar con `agy models` el id real de Claude Sonnet 5.5 (hoy `claude-sonnet-5-5`, sin verificar), `/usage` y el texto del error de cupo; decidir si se contrata Pro para usar Antigravity como ejecutor fuerte, revisor y orquestador (estudio en `.agents/plans/antigravity-orquestador/antigravity-orquestador.ESTUDIO.md`).
+- [ ] Comprobar en una sesión nueva de Antigravity que el hook `SessionStart` de `~/.gemini/config/hooks.json` se ejecuta e inyecta el relevo; Antigravity no admite el recordatorio de delegar al editar (su `PreToolUse` exige `decision`).
+- [ ] Antigravity: `agy` avisa de que `--mode plan` no hace nada con `--disable-slash-commands` (la consulta y la revisión cruzada dependen de la copia temporal para el solo lectura); decidir si se quita ese indicador.
+- [ ] Repo `dotclaude` (permiso aparte): generar `~/.gemini/config/GEMINI.md` con las reglas globales y actualizar la copia del bloque de AgentRelay de su `CLAUDE.base.md`; después, `sincronizar.sh` y `agentrelay update` cuando se suba esta rama.
 - [ ] Antigravity en Windows: instalador, ruta de `agy` y `login antigravity`.
 - [ ] Antigravity: buscar cómo leer la cuota sin abrir `agy` (hoy solo `/usage` dentro; `-p "/usage"` no sirve). Varias cuentas: `agy` no permite cambiar su carpeta de sesión.
 - [ ] Varias cuentas de ChatGPT: comprobar con un caso real el cambio de cuenta al agotarse la cuota en plena tarea.
@@ -21,8 +25,6 @@ Necesitan al usuario en casa o una clave:
 - [ ] **Varias cuentas de OpenCode: completar.** Hecho el núcleo (`src/cuentas-opencode.js` y la rotación en el orquestador). Falta lo de `.agents/plans/cuentas-opencode/cuentas-opencode.PLAN.md`: `agentrelay cuenta opencode`, documentación y corregir docs/DISENO.md. Después, comprobar con un agotamiento real el texto del error de OpenCode Go.
 - [x] El test de `alternatives` «sin Antigravity instalado explica cómo instalarlo…» falla en Windows: espera la orden de Linux (`install.sh | bash`).
 
-- [ ] **Claude Sonnet 4.6 ya no existe en Antigravity (retirado el 2026-11-30; el plan gratuito se queda sin Claude)**, pero sigue en `routing.freeOrder` por defecto, en `alternatives.js`, en `help.js` y en la documentación. Ver paso 0 de `.agents/plans/antigravity-orquestador/antigravity-orquestador.ESTUDIO.md`.
-- [ ] Decidir si se contrata Google AI Pro para usar Antigravity como ejecutor fuerte, revisor cruzado y orquestador alternativo: estudio en `.agents/plans/antigravity-orquestador/antigravity-orquestador.ESTUDIO.md`.
 
 Mejoras acordadas:
 
