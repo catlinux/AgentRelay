@@ -92,7 +92,7 @@ test('claude: parseOutput lee el éxito, el error y las órdenes denegadas sin c
     is_error: false,
     result: 'hola',
     num_turns: 3,
-    usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 2, total_cost_usd: 0.5 },
+    usage: { input_tokens: 10, cache_creation_input_tokens: 40, output_tokens: 5, cache_read_input_tokens: 2, total_cost_usd: 0.5 },
     permission_denials: [{ tool_name: 'Bash' }, { tool_name: 'Write' }],
   })}`;
   const parsed = parseOutput(salida);
@@ -100,7 +100,7 @@ test('claude: parseOutput lee el éxito, el error y las órdenes denegadas sin c
   assert.equal(parsed.text, 'hola');
   assert.equal(parsed.iterations, 3);
   assert.equal(parsed.denied, 2);
-  assert.deepEqual(parsed.usage, { inputTokens: 10, outputTokens: 5, cacheReadTokens: 2 });
+  assert.deepEqual(parsed.usage, { inputTokens: 50, outputTokens: 5, cacheReadTokens: 2 });
   assert.ok(!('totalCost' in parsed.usage), 'no se informa del coste de API: aquí se usa la suscripción');
 
   const fallo = parseOutput('{"is_error":true,"result":"Invalid API key"}');

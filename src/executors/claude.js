@@ -140,7 +140,8 @@ export function parseOutput(output) {
     iterations: result?.num_turns ?? null,
     denied: Array.isArray(result?.permission_denials) ? result.permission_denials.length : 0,
     usage: result ? {
-      inputTokens: usage.input_tokens, outputTokens: usage.output_tokens, cacheReadTokens: usage.cache_read_input_tokens,
+      // La entrada nueva de cada turno va casi toda a la caché: sin sumarla, input_tokens no dice nada.
+      inputTokens: (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0), outputTokens: usage.output_tokens, cacheReadTokens: usage.cache_read_input_tokens,
     } : null,
   };
 }
