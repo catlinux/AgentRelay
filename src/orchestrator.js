@@ -28,7 +28,7 @@ import { CATALOGO } from './catalogo-ia.js';
 import { isInstalled } from './executors/catalog.js';
 import { alternativesHint } from './alternatives.js';
 import { checkExecutorModel } from './executor-check.js';
-import { agentrelayHome } from './config.js';
+import { agentrelayHome, EXECUTOR_DEFAULTS } from './config.js';
 import { getQuotaState, isAvailable as quotaAvailable, markQuotaAvailable, markQuotaExhausted } from './quota-state.js';
 import { registrarGasto } from './gasto.js';
 import { executorFor, pickEntry, routeEntries } from './router.js';
@@ -110,7 +110,7 @@ async function attempt(ctx, kind, { feedback, check } = {}) {
   ctx.emit({ type: 'attempt_start', attempt: n, kind, provider, model, ...(cuenta ? { account: cuenta.label } : {}) });
 
   const startedAt = new Date().toISOString();
-  const result = await getExecutor(executor.type).run({
+  const result = await resolverEjecutor(executor.type).run({
     executor, cwd: root, promptFile: relativeRunFile(state.id, `${base}.prompt.md`),
     onActivity: (activity) => ctx.emit({ type: 'activity', attempt: n, ...activity }),
   });
@@ -391,6 +391,9 @@ const routeQuotaAvailable = (quotaId) => quotaAvailable(quotaId, new Date(), { h
 export const routerHooks = { entries: null, usable: null, sleep: null };
 // Solo para tests: sustituyen la activación, la rotación y la invalidación de cuentas, que llaman a la CLI real.
 export const cuentaHooks = { preparar: null, rotar: null, invalidar: null };
+// Solo para tests: sustituye la resolución del adaptador de ejecutor por uno simulado.
+export const executorHooks = { get: null };
+const resolverEjecutor = (type) => (executorHooks.get ?? getExecutor)(type);
 const usableEntry = (entry, base) => (routerHooks.usable ?? entryUsable)(entry, base);
 
 /**
@@ -633,7 +636,7 @@ async function conRevisionCruzada(ctx, state) {
 
 /** Comprobación previa del ejecutor configurado: sin ejecutor no tiene sentido gastar reintentos. */
 async function preflight(config) {
-  const adapter = getExecutor(config.executor.type);
+  const adapter = resolverEjecutor(config.executor.type);
   try {
     await adapter.version(config.executor);
   } catch (error) {
@@ -670,8 +673,28 @@ export async function startRun({ root, task, config, allowDirty = false, onEvent
     );
   }
 
+  // El ejecutor fijado en la tarea manda sobre el configurado: se construye la configuración
+  // efectiva del nuevo ejecutor, sin su proveedor ni argumentos extra (son de otro CLI).
+  if (task.executor) {
+    if (!Object.hasOwn(EXECUTOR_DEFAULTS, task.executor)) {
+      throw new Error(`El ejecutor ${task.executor} todavía no está disponible; usa ${Object.keys(EXECUTOR_DEFAULTS).join(', ')}.`);
+    }
+    if (task.executor !== config.executor.type) {
+      config = {
+        ...config,
+        executor: {
+          ...config.executor,
+          ...EXECUTOR_DEFAULTS[task.executor],
+          type: task.executor,
+          provider: null,
+          extraArgs: [],
+        },
+      };
+    }
+  }
+
   // Con routing auto el enrutador elige y comprueba el ejecutor; un modelo fijado en la tarea lo desactiva.
-  const route = config.routing?.mode === 'auto' && !task.model ? await startRoute(config, task) : null;
+  const route = config.routing?.mode === 'auto' && !task.model && !task.executor ? await startRoute(config, task) : null;
   if (!route) await preflight(config);
 
   ensureWorkspace(root);

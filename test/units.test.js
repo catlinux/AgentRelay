@@ -408,9 +408,13 @@ test('task: normaliza y valida', () => {
   assert.deepEqual(task.validation, ['npm test']);
   assert.deepEqual(task.acceptanceCriteria, ['a', 'b']);
   assert.equal(task.complexity, 'normal');
+  assert.equal(task.executor, null);
+  assert.equal(normalizeTask({ objective: 'x', executor: ' antigravity ' }).executor, 'antigravity');
   assert.throws(() => normalizeTask({}), /objective/);
   assert.throws(() => normalizeTask({ objective: 'x', complexity: 'enorme' }), /complexity/);
   assert.throws(() => normalizeTask({ objective: 'x', selfReview: 'siempre' }), /selfReview/);
+  assert.throws(() => normalizeTask({ objective: 'x', executor: 'gemini' }), /"executor" debe ser opencode \| antigravity \| codex \| claude/);
+  assert.throws(() => normalizeTask({ objective: 'x', executor: '' }), /"executor" debe ser opencode \| antigravity \| codex \| claude/);
 });
 
 test('validate: archivos protegidos', () => {

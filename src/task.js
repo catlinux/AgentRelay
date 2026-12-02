@@ -6,6 +6,7 @@ import { COMPLEXITIES, SELF_REVIEW_MODES } from './policy.js';
 // references: guías del proyecto (diseño, estilo…) que el ejecutor debe leer en esta tarea y no tocar.
 const LIST_FIELDS = ['constraints', 'files', 'acceptanceCriteria', 'validation', 'doNotModify', 'references'];
 const EFFORTS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
+const EXECUTOR_TYPES = ['opencode', 'antigravity', 'codex', 'claude'];
 
 function toList(value) {
   if (value === undefined || value === null || value === '') return [];
@@ -25,6 +26,7 @@ export function normalizeTask(raw) {
     selfReview: raw.selfReview ? String(raw.selfReview).trim() : null,
     effort: raw.effort == null ? null : String(raw.effort).trim(),
     model: raw.model == null ? null : typeof raw.model === 'string' ? raw.model.trim() : '',
+    executor: raw.executor == null ? null : typeof raw.executor === 'string' ? raw.executor.trim() : '',
   };
   for (const field of LIST_FIELDS) task[field] = toList(raw[field]);
 
@@ -40,6 +42,9 @@ export function normalizeTask(raw) {
     throw new Error('"effort" debe ser none | low | medium | high | xhigh | max');
   }
   if (task.model !== null && !task.model) throw new Error('"model" debe ser un texto no vacío');
+  if (task.executor !== null && !EXECUTOR_TYPES.includes(task.executor)) {
+    throw new Error(`"executor" debe ser ${EXECUTOR_TYPES.join(' | ')}`);
+  }
   return task;
 }
 

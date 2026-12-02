@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { applyReview, startRun } from '../src/orchestrator.js';
+import { applyReview, executorHooks, routerHooks, startRun } from '../src/orchestrator.js';
 import { readEvents } from '../src/events.js';
 import { listRunIds, runDir } from '../src/store.js';
 import { normalizeTask } from '../src/task.js';
@@ -22,6 +22,26 @@ async function run(repo, { task = {}, config = {}, plan, allowDirty, orchestrato
 function prompt(repo, state, n) {
   const attempt = state.attempts[n - 1];
   return readFileSync(path.join(runDir(repo.dir, state.id), `attempt-${n}-${attempt.kind}.prompt.md`), 'utf8');
+}
+
+/** Adaptador simulado: registra el tipo y escribe hello.txt al ejecutarse. */
+function fakeExecutor(type, cwd, calls) {
+  return {
+    name: type,
+    version: async () => `${type} 1.0.0`,
+    authStatus: async () => ({ ok: true, message: '' }),
+    listModels: async () => [],
+    run: async () => {
+      calls.push(type);
+      writeFileSync(path.join(cwd, 'hello.txt'), 'hi\n');
+      return {
+        ok: true, exitCode: 0, timedOut: false, finishReason: 'completed',
+        text: '', report: { status: 'done', needsEscalation: false, summary: 'ok', checks: [], issues: [], questions: [] },
+        usage: null, model: { provider: null, id: 'auto' }, iterations: null, toolCalls: 0,
+        durationMs: 1, error: null, rawOutput: '', rawError: '',
+      };
+    },
+  };
 }
 
 test('implementa, valida y queda pendiente de revisión', async () => {
@@ -80,6 +100,76 @@ test('usa effort y model de la tarea solo para esa ejecución', async () => {
     assert.equal(state.task.effort, 'high');
     assert.equal(config.executor.model, 'fake-model');
     assert.equal(config.executor.thinking, 'low');
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test('task.executor ejecuta con ese ejecutor aunque la configuración diga otro', async () => {
+  const repo = makeRepo();
+  const calls = [];
+  executorHooks.get = (type) => fakeExecutor(type, repo.dir, calls);
+  try {
+    const config = testConfig({ executor: { thinking: 'low', timeoutSeconds: 90, extraArgs: ['--viejo'], provider: 'openai' } });
+    const state = await startRun({
+      root: repo.dir, task: normalizeTask(baseTask({ executor: 'antigravity' })), config,
+    });
+    assert.equal(state.status, 'awaiting_review');
+    assert.deepEqual(calls, ['antigravity']);
+    assert.equal(state.config.executor.type, 'antigravity');
+    assert.equal(state.config.executor.model, 'auto');
+    assert.equal(state.config.executor.provider, null);
+    assert.deepEqual(state.config.executor.extraArgs, []);
+    // Se conservan los ajustes comunes del ejecutor configurado.
+    assert.equal(state.config.executor.thinking, 'low');
+    assert.equal(state.config.executor.timeoutSeconds, 90);
+    // No se ha llamado al ejecutor configurado (opencode simulado).
+    assert.deepEqual(repo.calls(), []);
+    const report = readFileSync(path.join(runDir(repo.dir, state.id), 'report.md'), 'utf8');
+    assert.match(report, /- Ejecutor: antigravity · auto/);
+    // La configuración recibida no se modifica.
+    assert.equal(config.executor.type, 'opencode');
+    assert.equal(config.executor.model, 'fake-model');
+  } finally {
+    executorHooks.get = null;
+    repo.cleanup();
+  }
+});
+
+test('task.executor desactiva el enrutado automático', async () => {
+  const repo = makeRepo();
+  const calls = [];
+  let routed = false;
+  executorHooks.get = (type) => fakeExecutor(type, repo.dir, calls);
+  routerHooks.entries = () => {
+    routed = true;
+    return [];
+  };
+  try {
+    const state = await run(repo, {
+      task: { executor: 'antigravity' },
+      config: { routing: { mode: 'auto', paidOrder: [] } },
+      plan: { implement: GOOD },
+    });
+    assert.equal(routed, false);
+    assert.equal(state.route, undefined);
+    assert.equal(state.config.executor.type, 'antigravity');
+    assert.deepEqual(calls, ['antigravity']);
+  } finally {
+    executorHooks.get = null;
+    routerHooks.entries = null;
+    repo.cleanup();
+  }
+});
+
+test('un task.executor sin adaptador disponible falla antes de empezar', async () => {
+  const repo = makeRepo();
+  try {
+    await assert.rejects(
+      run(repo, { task: { executor: 'claude' }, plan: { implement: GOOD } }),
+      /El ejecutor claude todavía no está disponible; usa codex, antigravity, opencode/,
+    );
+    assert.equal(existsSync(path.join(repo.dir, '.agentrelay')), false);
   } finally {
     repo.cleanup();
   }
