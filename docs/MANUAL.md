@@ -261,6 +261,7 @@ Con una clave de API en Codex se **sustituye la sesión de ChatGPT**: para volve
 | `validation` | Comandos que comprueban el resultado (`npm test`…). |
 | `complexity` | `trivial`, `normal` (por defecto) o `complex`. |
 | `effort` · `model` | Opcionales: esfuerzo y modelo solo para esta tarea. |
+| `executor` | Opcional: `opencode`, `antigravity`, `codex` o `claude`. Ejecuta esta tarea con ese ejecutor aunque la configuración diga otro y sin enrutado automático (por ejemplo, para encargar un trabajo puntual al otro orquestador). |
 
 Prueba completa con el proyecto de ejemplo: [examples/demo](../examples/demo) y [examples/demo-task.json](../examples/demo-task.json). Si algo falla, el ejecutor recibe los errores y lo corrige solo, hasta 2 veces; después la tarea pasa al orquestador.
 
