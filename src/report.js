@@ -134,6 +134,28 @@ function selfReviewLine(state) {
   return pass.run ? 'pasada separada ejecutada' : `pasada separada omitida (${pass.reason})`;
 }
 
+/** Revisión cruzada: veredicto del revisor y lo que ha encontrado. */
+function crossReviewSection(state) {
+  const review = state.crossReview;
+  if (!review) return '';
+  const revisor = review.revisor ?? '-';
+  const motivo = review.reason ? `- Motivo: ${review.reason}` : null;
+  const resultado = review.error ? `- Error: ${review.error}` : `- Veredicto: **${review.veredicto ?? '-'}**`;
+  return [
+    '## Revisión cruzada',
+    '',
+    review.cambiado
+      ? `- Revisor: ${revisor} (elegido en lugar del configurado porque era de la misma familia que el ejecutor)`
+      : `- Revisor: ${revisor}`,
+    ...(motivo ? [motivo] : []),
+    resultado,
+    `- Duración: ${fmtSeconds(review.durationMs)}`,
+    ...(review.problemas?.length ? ['', '**Problemas:**', ...review.problemas.map((item) => `- ${item}`)] : []),
+    ...(review.riesgos?.length ? ['', '**Riesgos:**', ...review.riesgos.map((item) => `- ${item}`)] : []),
+    ...(review.texto ? ['', '**Respuesta del revisor:**', '', '```', review.texto, '```'] : []),
+  ].join('\n');
+}
+
 function nextSteps(state) {
   const id = state.id;
   if (state.status === 'awaiting_review' || state.status === 'escalated' || state.status === 'interrupted') {
@@ -186,7 +208,7 @@ ${task.references?.length ? `\n**Guías de referencia:** ${task.references.map((
 - Ejecutor: ${state.route ? `enrutado automático · empezó con ${state.route.first} · ahora ${state.route.current?.key ?? '-'}` : `${executor.type} · ${[executor.provider, executor.model].filter(Boolean).join('/') || 'modelo por defecto del ejecutor'}`}
 - Self-review: ${selfReviewLine(state)}
 
-${state.route ? `${routeSection(state.route, state.attempts)}\n\n` : ''}${state.accountSwitches?.length || state.accountWarnings?.length ? `${cuentasSection(state)}\n\n` : ''}${state.reviews?.length ? `${reviewsSection(state.reviews)}\n\n` : ''}## Intentos
+${state.route ? `${routeSection(state.route, state.attempts)}\n\n` : ''}${state.accountSwitches?.length || state.accountWarnings?.length ? `${cuentasSection(state)}\n\n` : ''}${state.reviews?.length ? `${reviewsSection(state.reviews)}\n\n` : ''}${state.crossReview ? `${crossReviewSection(state)}\n\n` : ''}## Intentos
 
 ${attemptsTable(state.attempts)}
 

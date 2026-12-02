@@ -7,18 +7,19 @@
 // La revisión del orquestador llega después con applyReview():
 //   accept (con validación final) | fix (nuevo intento) | escalate | reject
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { getExecutor } from './executors/index.js';
 import { projectRulesForExecutor } from './instructions.js';
 import { diffFromBase, head, pendingChanges } from './git.js';
 import { buildFixPrompt, buildImplementPrompt, buildSelfReviewPrompt } from './prompts.js';
-import { decideReview, decideSelfReview, resolvePolicy, shouldRunSelfReviewPass } from './policy.js';
+import { decideCrossReview, decideReview, decideSelfReview, resolvePolicy, shouldRunSelfReviewPass } from './policy.js';
 import { renderReport } from './report.js';
 import { appendEvent } from './events.js';
+import { elegirRevisor, revisar } from './revision-cruzada.js';
 import {
-  createRunDir, ensureWorkspace, loadState, newRunId, relativeRunFile, saveState, workspaceDir, writeRunFile,
+  createRunDir, ensureWorkspace, loadState, newRunId, relativeRunFile, runDir, saveState, workspaceDir, writeRunFile,
 } from './store.js';
 import { runValidations, scopeViolations } from './validate.js';
 import { VERSION } from './version.js';
@@ -543,6 +544,93 @@ export function writeReport(root, state, patch) {
   writeRunFile(root, state.id, 'report.md', renderReport(state, patch, state.config.report));
 }
 
+// Solo para tests: sustituye la revisión cruzada, que consulta a otro modelo real.
+export const crossReviewHooks = { revisar: null };
+
+/** Nombre del revisor previsto antes de lanzar la consulta. */
+function nombreRevisorPrevisto({ con, modelo }) {
+  const base = con === 'claude' ? 'Claude Code' : 'Antigravity';
+  return modelo ? `${base} · ${modelo}` : base;
+}
+
+/** Diff guardado por la última validación (puede faltar si el informe se lee de una ejecución antigua). */
+function readPatch(root, state) {
+  try {
+    return readFileSync(path.join(runDir(root, state.id), 'diff.patch'), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Lanza la revisión cruzada al cerrar el ciclo si la política lo pide y guarda el
+ * resultado en el estado y en el informe. Un veredicto 'rechazar' devuelve a
+ * revisión una ejecución aceptada por la política.
+ */
+async function conRevisionCruzada(ctx, state) {
+  const { root } = ctx;
+  if (!['awaiting_review', 'accepted'].includes(state.status)) return state;
+  if (state.lastCheck?.passed !== true) return state;
+  if (state.attempts.at(-1)?.ok === false) return state;
+
+  const ejecutor = state.route?.current
+    ? { type: state.route.current.type, model: state.route.current.model }
+    : { type: state.config.executor.type, model: state.config.executor.model };
+  const patch = readPatch(root, state);
+  let motivo = '';
+  let reabierta = false;
+
+  try {
+    const decision = decideCrossReview(state.policy, state.task, { changedFiles: state.lastCheck.files.length });
+    if (!decision.run) return state;
+    motivo = decision.reason;
+    const { con, modelo } = elegirRevisor(state.policy.crossReviewer, ejecutor);
+    ctx.emit({ type: 'cross_review_start', reviewer: nombreRevisorPrevisto({ con, modelo }), reason: decision.reason });
+    const resultado = await (crossReviewHooks.revisar ?? revisar)({
+      root,
+      base: state.baseline.head,
+      task: state.task,
+      ejecutor,
+      crossReviewer: state.policy.crossReviewer,
+      maxDiffChars: state.config.report?.maxDiffChars,
+    });
+    state.crossReview = { ...resultado, reason: decision.reason };
+    ctx.emit({
+      type: 'cross_review',
+      reviewer: resultado.revisor,
+      verdict: resultado.veredicto,
+      problems: (resultado.problemas ?? []).length,
+      risks: (resultado.riesgos ?? []).length,
+      error: resultado.error,
+    });
+    if (resultado.veredicto === 'rechazar' || resultado.veredicto === 'dudas') {
+      state.statusReasons = [...(state.statusReasons ?? []), `revisión cruzada (${resultado.revisor}): ${resultado.veredicto}`];
+    }
+    if (resultado.veredicto === 'rechazar' && state.status === 'accepted') {
+      state.status = 'awaiting_review';
+      delete state.acceptedBy;
+      reabierta = true;
+    }
+  } catch (error) {
+    state.crossReview = {
+      at: new Date().toISOString(),
+      revisor: null,
+      cambiado: false,
+      veredicto: null,
+      problemas: [],
+      riesgos: [],
+      reason: motivo,
+      error: error?.message || String(error),
+      durationMs: 0,
+    };
+  }
+
+  saveState(root, state);
+  writeReport(root, state, patch);
+  if (reabierta) ctx.emit({ type: 'status', runId: state.id, status: state.status, reasons: state.statusReasons });
+  return state;
+}
+
 /** Comprobación previa del ejecutor configurado: sin ejecutor no tiene sentido gastar reintentos. */
 async function preflight(config) {
   const adapter = getExecutor(config.executor.type);
@@ -621,7 +709,7 @@ export async function startRun({ root, task, config, allowDirty = false, onEvent
     title: task.title,
     selfReview: state.selfReview.mode,
   });
-  return guard(root, state, async () => continueCycle(ctx, await attempt(ctx, 'implement')));
+  return guard(root, state, async () => conRevisionCruzada(ctx, await continueCycle(ctx, await attempt(ctx, 'implement'))));
 }
 
 async function guard(root, state, fn) {
@@ -663,7 +751,7 @@ export async function applyReview({ root, id, decision, feedback = '', force = f
     ctx.emit({ type: 'status', runId: state.id, status: 'running', reasons: [] });
     return guard(root, state, async () => {
       const result = await attempt(ctx, 'fix', { feedback, check: state.lastCheck });
-      return continueCycle(ctx, result);
+      return conRevisionCruzada(ctx, await continueCycle(ctx, result));
     });
   }
 

@@ -218,6 +218,11 @@ export function formatEvent(event, startedAtMs, options = {}) {
       return fmt(`⚠ ${event.label}: ${event.motivo} → ${event.accion}`, { tone: '33' });
     case 'self_review_start': return fmt('▶ Self-review del ejecutor', { tone: '1;36' });
     case 'self_review_skipped': return fmt(`  · self-review separada omitida: ${event.reason}`);
+    case 'cross_review_start': return fmt(`▶ Revisión cruzada con ${event.reviewer} (${event.reason})`, { tone: '1;36' });
+    case 'cross_review': {
+      if (event.error) return fmt(`  · la revisión cruzada ha fallado: ${event.error}`, { tone: '33' });
+      return fmt(`  · veredicto: ${event.verdict} · ${event.problems} problema(s), ${event.risks} riesgo(s)`);
+    }
     case 'status': {
       const reasons = event.reasons?.length ? ` (${event.reasons.join('; ')})` : '';
       const line = `${STATUS_LINES[event.status] ?? event.status}${reasons}`;
