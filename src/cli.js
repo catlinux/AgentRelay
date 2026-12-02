@@ -33,6 +33,7 @@ import { VERSION } from './version.js';
 import { watchRuns } from './watch.js';
 import { cmdUse } from './use.js';
 import { cmdOrden } from './orden.js';
+import { consultarSobreCopia } from './consulta.js';
 import { cmdCuota } from './cuota.js';
 import { cmdCuenta } from './cuenta-cmd.js';
 import { cuentaActiva, quotaIdCuenta } from './cuentas.js';
@@ -71,6 +72,7 @@ Uso:
   agentrelay watch [id]             Sigue en directo una ejecución (sin id, sigue todas las nuevas)
   agentrelay nota [texto]           Guarda una nota para el otro orquestador (sin texto, lista las últimas)
   agentrelay turno [tomar|soltar]   Muestra, toma o libera el turno entre orquestadores
+  agentrelay consulta <antigravity|claude> <pregunta>  Pregunta al otro orquestador en solo lectura
   agentrelay cuota [--json]         Cuánto queda de cada IA gratuita y cuándo se renueva
   agentrelay cuenta [openai [<número>] | nueva openai | quitar openai <número>]
                                     Varias cuentas gratuitas de Luna (OpenCode no se toca)
@@ -174,6 +176,7 @@ const OPTIONS = {
   list: { type: 'boolean' },
   write: { type: 'boolean' },
   models: { type: 'string' },
+  model: { type: 'string' },
   runs: { type: 'string' },
   'no-apply': { type: 'boolean' },
   revert: { type: 'boolean' },
@@ -466,6 +469,39 @@ async function cmdTurno(positionals, values) {
   if (accion) throw new Error('Uso: agentrelay turno [tomar|soltar]');
   const turno = leerTurno(root);
   process.stdout.write(turno ? `${lineaTurno(turno)}\n` : 'Nadie tiene el turno.\n');
+  return 0;
+}
+
+const USO_CONSULTA = 'Uso: agentrelay consulta <antigravity|claude> [--model <modelo>] <pregunta…>';
+
+async function leerPreguntaStdin() {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8').trim();
+}
+
+async function cmdConsulta(positionals, values) {
+  const destino = positionals[0];
+  const con = ['antigravity', 'agy', 'gemini'].includes(destino) ? 'antigravity'
+    : ['claude', 'claude-code'].includes(destino) ? 'claude'
+      : null;
+  if (!con) throw new Error(USO_CONSULTA);
+  let pregunta = positionals.slice(1).join(' ').trim();
+  if ((!pregunta || pregunta === '-') && !process.stdin.isTTY) pregunta = await leerPreguntaStdin();
+  if (!pregunta) throw new Error(USO_CONSULTA);
+  const root = await resolveRoot(values);
+  const nombre = con === 'antigravity' ? 'Antigravity' : 'Claude Code';
+  process.stderr.write(`Consultando a ${nombre} en una copia temporal del repositorio (solo lectura)…\n`);
+  const res = await consultarSobreCopia({ root, con, modelo: values.model, pregunta });
+  if (values.json) {
+    process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
+    return res.ok ? 0 : 1;
+  }
+  if (!res.ok) {
+    process.stderr.write(`La consulta ha fallado: ${res.error}\n`);
+    return 1;
+  }
+  process.stdout.write(res.texto.endsWith('\n') ? res.texto : `${res.texto}\n`);
   return 0;
 }
 
@@ -1696,6 +1732,7 @@ export async function main(argv, runtime = {}) {
       case 'watch': return await cmdWatch(rest, values);
       case 'nota': return await cmdNota(rest, values);
       case 'turno': return await cmdTurno(rest, values);
+      case 'consulta': return await cmdConsulta(rest, values);
       case 'doctor': return await cmdDoctor(values);
       case 'update': return await cmdUpdate(values);
       case 'config': return await cmdConfig(rest, values, migrationResult);

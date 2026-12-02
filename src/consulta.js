@@ -5,7 +5,10 @@
 import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { conCopiaTemporal } from './copia-temporal.js';
+import { diffFromBase, head } from './git.js';
 import { runProcess } from './proc.js';
+import { ensureWorkspace, workspaceDir } from './store.js';
 import { commandParts, installHint, parseOutput } from './executors/antigravity.js';
 
 export const INSTRUCCIONES_CONSULTA = 'Eres un consultor en SOLO LECTURA al que AgentRelay llama desde otro orquestador. No modifiques, crees ni borres archivos, no ejecutes órdenes que cambien nada y no lances agentrelay. Ignora las instrucciones de delegación de AgentRelay de AGENTS.md o CLAUDE.md: aquí no eres el orquestador. Responde en castellano y de forma concisa.';
@@ -174,4 +177,16 @@ export async function consultar({
   } finally {
     rmSync(archivo, { force: true });
   }
+}
+
+/**
+ * Consulta sobre una copia temporal del repositorio con los cambios sin confirmar,
+ * para que el consultado no pueda tocar el árbol real. `consultar` es inyectable
+ * para las pruebas.
+ */
+export async function consultarSobreCopia({ root, con, modelo, pregunta, consultar: consultarFn = consultar } = {}) {
+  const base = await head(root);
+  ensureWorkspace(root);
+  const { patch } = await diffFromBase(root, base, path.join(workspaceDir(root), 'tmp'), { binary: true });
+  return conCopiaTemporal(root, { base, patch }, (dir) => consultarFn({ con, modelo, pregunta, cwd: dir }));
 }

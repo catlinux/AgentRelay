@@ -119,7 +119,7 @@ test('doctor avisa cuando las instrucciones del orquestador faltan o están desa
     const current = doctor(dir, claudeDir);
     assert.match(current.stdout, /Comandos de Claude Code .*al d[aí]a/);
     assert.match(current.stdout, /Instrucciones de AgentRelay en este proyecto: al día/);
-    for (const name of ['check', 'config', 'cuenta', 'cuota', 'doctor', 'executors', 'help', 'init', 'list', 'login', 'nota', 'orden', 'recover', 'review', 'run', 'set', 'setup', 'show', 'start', 'status', 'turno', 'unset', 'update', 'use']) {
+    for (const name of ['check', 'config', 'consulta', 'cuenta', 'cuota', 'doctor', 'executors', 'help', 'init', 'list', 'login', 'nota', 'orden', 'recover', 'review', 'run', 'set', 'setup', 'show', 'start', 'status', 'turno', 'unset', 'update', 'use']) {
       writeFileSync(path.join(claudeDir, 'commands', 'ar', `${name}.md`), 'archivo propio');
     }
     const foreign = doctor(dir, claudeDir);
