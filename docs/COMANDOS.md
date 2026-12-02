@@ -361,15 +361,17 @@ Muestra o cambia el orden en que el enrutado automático prueba las IA. En el ch
 agentrelay orden
 agentrelay orden gratis <modelo> [<modelo> …]
 agentrelay orden pago <nombre> [<nombre> …]
+agentrelay orden plan <free|pro>
 agentrelay orden reset
 ```
 
-Sin argumentos muestra cada IA con su estado y gasto registrado, con el estado guardado de cada cuenta de ChatGPT (OpenAI 1/2/3) bajo la entrada de ChatGPT; en un terminal interactivo permite elegir la IA de pago con un menú numerado. gratis fija los gratuitos de Antigravity (antigravity o antigravity:<modelo>) y los modelos -free de OpenCode Go; por defecto prueba Antigravity con Gemini y después con Claude Sonnet 4.6. pago acepta nombres del catálogo; ambos cambios solo afectan a tu configuración de usuario. Las tareas usan siempre la primera cuenta de ChatGPT disponible (1 → 2 → 3).
+Sin argumentos muestra cada IA con su estado y gasto registrado, con el estado guardado de cada cuenta de ChatGPT (OpenAI 1/2/3) bajo la entrada de ChatGPT; en un terminal interactivo permite elegir la IA de pago con un menú numerado. gratis fija los gratuitos de Antigravity (antigravity o antigravity:<modelo>) y los modelos -free de OpenCode Go; por defecto solo se prueba Gemini en Antigravity y con plan pro se añade Claude Sonnet 5.5 con el cupo de la suscripción Google AI Pro. plan indica tu suscripción de Antigravity: free (por defecto, solo Gemini) o pro (Google AI Pro). pago acepta nombres del catálogo; todos los cambios solo afectan a tu configuración de usuario. Las tareas usan siempre la primera cuenta de ChatGPT disponible (1 → 2 → 3).
 
 | Opción | Qué hace |
 |---|---|
 | `gratis <modelo> …` | Gratuitos en ese orden: antigravity, antigravity:<modelo> o modelos de OpenCode Go terminados en -free. |
 | `pago <nombre> …` | IA de pago (por defecto DeepSeek Flash de Go). Varios nombres = lista exacta; si falla la última, se detiene y se pregunta. |
+| `plan <free\|pro>` | free: solo Gemini en Antigravity; pro: añade Claude Sonnet 5.5 con el cupo de tu suscripción Google AI Pro. |
 | `reset` | Vuelve al orden por defecto (gratuitos y pago). |
 | `--cwd <dir>` | Indica el directorio desde el que se carga la configuración. |
 | `--config <archivo>` | Usa un archivo de configuración alternativo. |
@@ -380,7 +382,9 @@ Ejemplos:
 - `agentrelay orden pago deepseek-pro-go`: La IA de pago pasa a ser DeepSeek Pro por tu suscripción de Go.
 - `agentrelay orden pago deepseek-flash-go luna-go`: DeepSeek Flash y, solo si falla, Luna, ambas por OpenCode Go.
 - `agentrelay orden gratis cat-jam longcat-2.5-preview`: Solo esos dos gratuitos de Go, en ese orden.
-- `agentrelay orden gratis antigravity antigravity:claude-sonnet-4-6`: Prueba Antigravity con Gemini y después con Claude Sonnet 4.6.
+- `agentrelay orden gratis antigravity`: Prueba solo Gemini en Antigravity.
+- `agentrelay orden plan pro`: Añade Claude Sonnet 5.5 al orden por defecto con el cupo de tu suscripción Google AI Pro.
+- `agentrelay orden plan free`: Vuelve a probar solo Gemini en Antigravity.
 
 ### `agentrelay use`
 
