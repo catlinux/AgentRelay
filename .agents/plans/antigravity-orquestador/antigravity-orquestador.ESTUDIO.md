@@ -65,6 +65,17 @@ Qué hace falta:
 4. Reglas globales del usuario: Antigravity no lee `~/.claude/CLAUDE.md`. El repo `dotclaude` tendría que generar también `~/.gemini/GEMINI.md` desde `CLAUDE.base.md` (otro repo: necesita permiso aparte).
 5. El hook de Claude Code (`agentrelay hook`, recordatorio de delegar al editar) no tiene equivalente conocido en Antigravity: ahí la disciplina depende solo del texto.
 
+### Coordinación entre los dos orquestadores
+
+El usuario habla con cualquiera de los dos, cada uno en su ventana y sobre la misma carpeta. Ninguno lee la conversación del otro: todo lo que comparten está en archivos. Hoy AgentRelay no registra qué orquestador lanzó cada tarea ni el porqué de sus decisiones (comprobado en `src/`).
+
+- **Autor de cada tarea:** `agentrelay run` guarda `orchestrator` en la ejecución (Claude Code se detecta por su variable de entorno; Antigravity, por la suya si existe, o con `--orquestador gemini`). `list` y `show` lo muestran.
+- **Registro de decisiones:** `agentrelay nota "<texto>"` añade una entrada con fecha y autor a `.agentrelay/notas.jsonl`; `status --write` incluye las últimas N en `ESTADO.md` («Registro de orquestadores»).
+- **Turno:** `.agentrelay/turno` (quién y desde cuándo). Si otro orquestador lanza `run` con el turno ajeno y reciente, aviso y `agentrelay turno tomar`. Dos orquestadores a la vez en el mismo árbol se pisan; el paralelo real son los worktrees separados de «Más adelante».
+- **Consulta al otro:** `agentrelay consulta gemini "<pregunta>"` lanza `agy -p` en solo lectura sobre un worktree temporal y devuelve la respuesta (permitido por las condiciones nuevas de Google). Al revés (`claude -p` desde Antigravity con la suscripción de Anthropic): sin verificar si las condiciones de Anthropic lo admiten; no implementar hasta comprobarlo.
+- **Protocolo en el bloque de proyecto:** al empezar, `agentrelay status`; antes de ceder o tras una decisión, `agentrelay nota`.
+- **Límites:** nada de esto va en los commits (las reglas globales prohíben atribución a IA); `.agentrelay/` está en `.gitignore`, así que el registro es por equipo y no se comparte entre el PC y Debian.
+
 **No recomendado:** que Antigravity orqueste a Claude Code como ejecutor (`claude -p`) gastando el plan de Anthropic. Mezcla los dos cupos caros y no ahorra nada; para eso ya están Luna y DeepSeek.
 
 ## 5. Rentabilidad
@@ -98,6 +109,9 @@ Versión: en este repo no se sube sin permiso; todo va a «Sin publicar» del `C
 | 5 | `setup --orquestador antigravity` (bloque en `~/.gemini/GEMINI.md`, workflows) y variante neutral del triaje | `src/instructions.js`, `src/cli.js`, tests | Antigravity abre un proyecto y delega con `agentrelay run` | AgentRelay, esfuerzo medio | Recomendable |
 | 6 | `ESTADO.md` con «último orquestador» y protocolo de relevo en el bloque de proyecto | `src/project-state.js`, `src/instructions.js` | Relevo Claude → Antigravity → Claude probado | AgentRelay, esfuerzo medio | Sí |
 | 7 | `dotclaude`: generar `~/.gemini/GEMINI.md` desde las reglas globales | Repo `dotclaude` (permiso aparte) | `sincronizar.sh` lo crea en los equipos | Sesión en ese repo | Sí |
+| 8 | Registrar el orquestador de cada tarea y `agentrelay nota` con su sección en `ESTADO.md` | `src/cli.js`, `src/store.js`, `src/project-state.js`, tests | `list`/`show` muestran el orquestador; `status --write` incluye las notas | AgentRelay, esfuerzo medio | No |
+| 9 | Turno: `.agentrelay/turno`, aviso en `run` y `agentrelay turno [tomar\|soltar]`; protocolo de relevo en `PROJECT_BLOCK` | `src/cli.js`, `src/orchestrator.js`, `src/instructions.js`, tests | Aviso al lanzar `run` con el turno de otro; tests | AgentRelay, esfuerzo medio | No |
+| 10 | `agentrelay consulta gemini` (solo lectura, worktree temporal reutilizando el del paso 4) | `src/cli.js`, `src/executors/antigravity.js`, tests | Respuesta devuelta sin cambios en el repo del usuario | AgentRelay, esfuerzo medio, tras el paso 4 | Recomendable |
 
 El paso 0 conviene hacerlo ya; los pasos 3-4 aportan valor aunque no contrates Pro (revisión cruzada con Luna o Gemini gratuito).
 
