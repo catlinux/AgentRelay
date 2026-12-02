@@ -18,6 +18,7 @@ export const GLOBAL_BLOCK = [
   '- En un proyecto sin el bloque de AgentRelay en su `AGENTS.md` o `CLAUDE.md`, pregunta al usuario antes de ejecutar `agentrelay init` (con `--yes` si el directorio no es un repositorio git).',
   '- Las instrucciones detalladas de uso están en el bloque de AgentRelay del proyecto; ejecuta `agentrelay --help` si necesitas recordar los comandos.',
   '- Puede haber otro orquestador (Antigravity) en el mismo proyecto: al empezar, mira `agentrelay status` y sus notas (`agentrelay nota`); si el turno es suyo y reciente, pregunta al usuario antes de `agentrelay turno tomar`. Antes de terminar o de ceder el trabajo, deja una nota con lo hecho, lo decidido y lo pendiente (`agentrelay nota "…"`). Para una segunda opinión sin cambiar de ventana: `agentrelay consulta antigravity "…"`.',
+  '- **No saltes al otro orquestador por tu cuenta:** por defecto delegas en el ejecutor configurado (OpenCode). Si el usuario pide en lenguaje natural que el otro haga un trabajo concreto («dile a Gemini que haga X»), lanza una tarea con `"executor": "antigravity"` y revísala tú. Si pide que el otro revise lo hecho («quiero que Gemini lo audite»), usa `agentrelay consulta antigravity --diff <pendiente|id-ejecución|commit|A..B> "<su petición con contexto: criterios y archivos a mirar>"` (sin contexto, el auditor solo ve el diff) y cuéntale el veredicto.',
   '',
   '### Triaje en cada petición',
   '',
@@ -42,6 +43,7 @@ export const GLOBAL_BLOCK_ANTIGRAVITY = [
   '- En un proyecto sin el bloque de AgentRelay en su `AGENTS.md`, pregunta al usuario antes de ejecutar `agentrelay init` (con `--yes` si el directorio no es un repositorio git).',
   '- Las instrucciones detalladas están en el bloque de AgentRelay del `AGENTS.md` del proyecto y en la skill `agentrelay`; ejecuta `agentrelay --help` si necesitas recordar los comandos.',
   '- Puede haber otro orquestador (Claude Code) en el mismo proyecto: al empezar, mira `agentrelay status` y sus notas (`agentrelay nota`); si el turno es suyo y reciente, pregunta al usuario antes de `agentrelay turno tomar`. Antes de terminar o de ceder el trabajo, deja una nota con lo hecho, lo decidido y lo pendiente (`agentrelay nota "…"`). Para una segunda opinión sin cambiar de ventana: `agentrelay consulta claude "…"`.',
+  '- **No saltes al otro orquestador por tu cuenta:** por defecto delegas en el ejecutor configurado (OpenCode). Si el usuario pide en lenguaje natural que el otro haga un trabajo concreto («dile a Claude que haga X»), lanza una tarea con `"executor": "claude"` y revísala tú. Si pide que el otro revise lo hecho («quiero que Claude lo audite»), usa `agentrelay consulta claude --diff <pendiente|id-ejecución|commit|A..B> "<su petición con contexto: criterios y archivos a mirar>"` (sin contexto, el auditor solo ve el diff) y cuéntale el veredicto.',
   '',
   '### Triaje en cada petición',
   '',
@@ -96,6 +98,7 @@ export const PROJECT_BLOCK = [
   '- **En Windows (PowerShell o cmd)** usa `agentrelay.cmd` en lugar de `agentrelay` (el segundo es un script de Unix y falla con errores de `sed`, `dirname` o `uname`). Nunca modifiques ese script. El `<<EOF` no existe en PowerShell: guarda el JSON de la tarea en un archivo temporal FUERA del repositorio (por ejemplo `$env:TEMP\\tarea.json`) y lanza `agentrelay.cmd run $env:TEMP\\tarea.json`; un archivo dentro del repositorio ensuciaría el árbol.',
   '- Si una ejecución falla por una causa externa (sesión caducada, PowerShell bloqueado), díselo al usuario en lugar de hacer el trabajo tú en silencio.',
   '- **Varios orquestadores:** si Claude Code y Antigravity trabajan en este proyecto, cada tarea registra quién la lanzó y `run` respeta el turno (`agentrelay turno`). Deja tus decisiones y pendientes con `agentrelay nota "…"` antes de ceder el trabajo; las del otro te llegan al empezar la sesión y en `agentrelay status`.',
+  '- **Delegación puntual y auditoría del otro orquestador:** por defecto delegas en el ejecutor configurado y no pasas al otro orquestador por tu cuenta. Solo si el usuario lo pide en lenguaje natural: (a) que el otro haga un trabajo concreto → tarea con `"executor": "claude"` (si orquestas desde Antigravity) o `"executor": "antigravity"` (si orquestas desde Claude Code), que revisas tú como cualquier otra; (b) que el otro revise o audite lo hecho → `agentrelay consulta <claude|antigravity> --diff <pendiente|id-ejecución|commit|A..B> "<petición del usuario con contexto: criterios y archivos a mirar>"`, y le cuentas el veredicto. No hay órdenes que aprender: el usuario habla y tú eliges el comando.',
   '<!-- agentrelay:end -->',
 ].join('\n');
 

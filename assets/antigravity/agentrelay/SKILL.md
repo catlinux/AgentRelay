@@ -32,7 +32,14 @@ AgentRelay delega tareas de implementación bien acotadas a un agente ejecutor m
 }
 ```
 
-`effort` es opcional (`low`, `medium`, `high`, `xhigh`); usa el más bajo que no ponga en riesgo el resultado.
+`effort` es opcional (`low`, `medium`, `high`, `xhigh`); usa el más bajo que no ponga en riesgo el resultado. `executor` también es opcional: por defecto se usa el configurado (OpenCode).
+
+## Claude Code como ejecutor o auditor
+
+No pases a Claude por tu cuenta. Solo si el usuario lo pide en lenguaje natural:
+
+- **Que Claude haga un trabajo concreto:** tarea con `"executor": "claude"`; la revisas tú como cualquier otra.
+- **Que Claude revise o audite lo hecho:** `agentrelay.cmd consulta claude --diff <pendiente|id-ejecución|commit|A..B> "<petición del usuario con contexto: criterios y archivos a mirar>"`. Sin contexto, el auditor solo ve el diff. Cuéntale el veredicto al usuario.
 
 ## Comandos útiles
 
@@ -43,7 +50,7 @@ AgentRelay delega tareas de implementación bien acotadas a un agente ejecutor m
 | `agentrelay watch [id]` | Sigue en directo una ejecución. |
 | `agentrelay nota "…"` | Deja una nota para el otro orquestador. |
 | `agentrelay turno [tomar\|soltar]` | Muestra, toma o libera el turno. |
-| `agentrelay consulta claude "…"` | Pide una segunda opinión en solo lectura. |
+| `agentrelay consulta claude [--diff <qué>] "…"` | Pide una segunda opinión o una auditoría del diff, en solo lectura. |
 | `agentrelay use` | Cambia de ejecutor, modelo o esfuerzo. |
 | `agentrelay orden` | Muestra o cambia el orden del enrutado automático. |
 | `agentrelay cuota` | Muestra la cuota disponible de cada IA. |

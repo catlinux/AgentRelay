@@ -37,6 +37,14 @@ test('GLOBAL_BLOCK_ANTIGRAVITY tiene el contenido y las marcas', () => {
   assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.includes('selector de modelo de Antigravity'));
 });
 
+test('los bloques explican la delegación puntual y la auditoría del otro orquestador', () => {
+  assert.ok(GLOBAL_BLOCK.includes('"executor": "antigravity"'));
+  assert.ok(GLOBAL_BLOCK.includes('consulta antigravity --diff'));
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.includes('"executor": "claude"'));
+  assert.ok(GLOBAL_BLOCK_ANTIGRAVITY.includes('consulta claude --diff'));
+  assert.ok(PROJECT_BLOCK.includes('**Delegación puntual y auditoría del otro orquestador:**'));
+});
+
 test('upsertBlock: created con texto vacío o solo espacios', () => {
   assert.deepEqual(upsertBlock('', PROJECT_BLOCK), { text: PROJECT_BLOCK + '\n', action: 'created' });
   assert.deepEqual(upsertBlock('   \n \n', PROJECT_BLOCK), { text: PROJECT_BLOCK + '\n', action: 'created' });
