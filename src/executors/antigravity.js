@@ -72,7 +72,9 @@ export function quotaGroup(model) {
 export function buildArgs(executor, instruction) {
   const args = ['-p', instruction, '--output-format', 'json', '--dangerously-skip-permissions', '--disable-slash-commands'];
   if (executor.model && executor.model !== 'auto') args.push('--model', executor.model);
-  if (executor.thinking && executor.thinking !== 'none') args.push('--effort', executor.thinking);
+  // Muchos modelos llevan el esfuerzo en el nombre (…-high) y agy rechaza que además vaya --effort.
+  const effortInModel = /-(low|medium|high|xhigh)$/.test(executor.model ?? '');
+  if (executor.thinking && executor.thinking !== 'none' && !effortInModel) args.push('--effort', executor.thinking);
   if (executor.timeoutSeconds) args.push('--print-timeout', `${executor.timeoutSeconds}s`);
   args.push(...(executor.extraArgs || []));
   return args;

@@ -9,6 +9,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 ### Corregido
 
 - **Antigravity CLI daba «no tiene sesión» con la sesión iniciada:** `agy` puede guardar la sesión en el almacén de credenciales del sistema (visto en Windows) y AgentRelay solo buscaba el archivo `antigravity-oauth-token`. Sin ese archivo, ahora lo confirma con `agy models`.
+- **Antigravity: las tareas fallaban con «invalid model selection»** cuando el modelo ya lleva el esfuerzo en el nombre (p. ej. `gemini-4-neon-high`) y había otro esfuerzo configurado: en esos modelos ya no se pasa `--effort`.
 
 ### Añadido
 

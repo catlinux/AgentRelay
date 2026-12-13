@@ -194,3 +194,9 @@ test('Antigravity reconoce la sesión guardada fuera del archivo de token', asyn
   assert.equal((await authStatus(executor, { dir, run: conModelos })).ok, true);
   assert.equal((await authStatus(executor, { dir, run: sinSesion })).ok, false);
 });
+
+test('Antigravity no pasa --effort si el modelo ya lo lleva en el nombre', async () => {
+  const { buildArgs } = await import('../src/executors/antigravity.js');
+  assert.equal(buildArgs({ model: 'gemini-4-neon-high', thinking: 'low' }, 'x').includes('--effort'), false);
+  assert.equal(buildArgs({ model: 'gemini-pro-orchestrator', thinking: 'low' }, 'x').includes('--effort'), true);
+});
