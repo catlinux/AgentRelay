@@ -184,3 +184,13 @@ test('antigravity: se busca agy donde lo deja su instalador en cada sistema y el
   assert.match(installCommand('win32'), /irm https:\/\/antigravity\.google\/cli\/install\.ps1 \| iex/);
   assert.match(installCommand('linux'), /curl -fsSL https:\/\/antigravity\.google\/cli\/install\.sh \| bash/);
 });
+
+test('Antigravity reconoce la sesión guardada fuera del archivo de token', async () => {
+  const { authStatus } = await import('../src/executors/antigravity.js');
+  const executor = { command: [process.execPath, 'x'] };
+  const dir = 'carpeta-sin-token';
+  const conModelos = async () => ({ code: 0, stdout: 'Fetching available models...\ngemini-4-neon-high\tGemini 4 Neon (High)\n' });
+  const sinSesion = async () => ({ code: 1, stdout: '' });
+  assert.equal((await authStatus(executor, { dir, run: conModelos })).ok, true);
+  assert.equal((await authStatus(executor, { dir, run: sinSesion })).ok, false);
+});

@@ -6,6 +6,10 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Sin publicar]
 
+### Corregido
+
+- **Antigravity CLI daba «no tiene sesión» con la sesión iniciada:** `agy` puede guardar la sesión en el almacén de credenciales del sistema (visto en Windows) y AgentRelay solo buscaba el archivo `antigravity-oauth-token`. Sin ese archivo, ahora lo confirma con `agy models`.
+
 ### Añadido
 
 - **Antigravity como segundo orquestador, con relevo entre Claude Code y Antigravity.** `src/orquestador.js` detecta quién orquesta (`ANTIGRAVITY_AGENT`, `CLAUDECODE=1` o `AGENTRELAY_ORQUESTADOR`); cada ejecución guarda qué orquestador la lanzó y quién la revisó, y `list`, el informe y `ESTADO.md` («Turno» y «Registro de orquestadores») lo muestran. Nuevas órdenes `agentrelay nota` (notas compartidas en `.agentrelay/notas.jsonl`) y `agentrelay turno [tomar|soltar]` (`.agentrelay/turno.json`; `run` y `review` respetan el turno de otro orquestador con actividad en las últimas 2 h), y sus comandos de chat `/ar:nota` y `/ar:turno`.

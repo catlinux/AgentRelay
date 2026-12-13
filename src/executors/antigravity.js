@@ -203,8 +203,12 @@ export async function version(executor) {
 }
 
 /** Comprueba si Antigravity CLI tiene una sesión de Google guardada. */
-export async function authStatus(executor, { dir = antigravityDir() } = {}) {
-  if (existsSync(path.join(dir, 'antigravity-oauth-token'))) return { ok: true, message: 'Sesión de Google guardada en Antigravity CLI' };
+export async function authStatus(executor, { dir = antigravityDir(), run: runFn = runProcess } = {}) {
+  const session = { ok: true, message: 'Sesión de Google guardada en Antigravity CLI' };
+  if (existsSync(path.join(dir, 'antigravity-oauth-token'))) return session;
+  // agy puede guardar la sesión en el almacén de credenciales del sistema, sin archivo: entonces
+  // se le pide la lista de modelos de la cuenta, que no gasta cuota.
+  if ((await listModels(executor, { run: runFn })).some((model) => model.id.startsWith('gemini-'))) return session;
   return { ok: false, message: `Antigravity CLI no tiene sesión. ${loginHint}` };
 }
 
