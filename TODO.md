@@ -4,6 +4,8 @@ Solo lo pendiente. Lo hecho está en [CHANGELOG.md](CHANGELOG.md). Versiones: [S
 
 ## Ahora (lo que toca hacer; `agentrelay status` enseña esta sección)
 
+- [ ] **Incorporar y repartir los dos arreglos de Antigravity hechos el 2026-12-13 desde una sesión de Claude Code de AllLearn** (pedidos por Marc: allí fallaba la delegación del diseño a Gemini): `5b5e637` (la sesión de `agy` guardada en el almacén de credenciales daba «no tiene sesión») y `4a7b8b6` (`--effort` chocaba con los modelos que llevan el esfuerzo en el nombre). Están en `main` sin subir, anotados en CHANGELOG «Sin publicar», con `npm test` en verde. Falta: revisarlos, subirlos (push con el visto bueno de Marc) y ejecutar `agentrelay update` en el PC, el Debian de casa y los VPS. La copia instalada del PC sigue sin ellos.
+
 Necesitan al usuario en casa o una clave:
 
 - [ ] Probar `agentrelay start` en Taller con el orquestador y ajustar lo que falle.
