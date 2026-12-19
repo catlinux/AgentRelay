@@ -28,7 +28,7 @@ Se cambia con `agentrelay use` (interactivo) o, por ejemplo, `agentrelay use ant
 1. Una vez por equipo:
    - `agentrelay login`: cuenta de ChatGPT para Luna.
    - Instala Antigravity con su instalador: en Linux y macOS `curl -fsSL https://antigravity.google/cli/install.sh | bash`; en Windows, en PowerShell, `irm https://antigravity.google/cli/install.ps1 | iex`. Abre una terminal nueva y ejecuta `agentrelay login antigravity` (cuenta de Google): elige «Google OAuth» y sal con `/quit`.
-2. Opcional: activa el enrutado con `agentrelay set routing auto`. Sin él, todas las tareas van al ejecutor de `agentrelay use` (OpenCode, por defecto). Con él, cada tarea va a **Luna**; si se agota, a **Antigravity con Gemini**; si también, a **Antigravity con Claude Sonnet**; y si todo eso falla, a la IA de pago. Si la de pago también falla, se te pregunta.
+2. Opcional: activa el enrutado con `agentrelay set routing auto`. Sin él, todas las tareas van al ejecutor de `agentrelay use` (OpenCode, por defecto). Con él, cada tarea va a **Luna** y, si se agota, a la IA de pago. Antigravity queda dormido en el enrutado (`routing.antigravity: false`) y solo trabaja cuando lo pides. Si la de pago también falla, se te pregunta.
 3. Para saber cuánto queda: `agentrelay cuota` (en el chat, `/ar:cuota`). De Luna da el porcentaje y la hora de renovación sin gastar peticiones. De Antigravity dice si está agotada; el porcentaje exacto solo se ve con `/usage` dentro de `agy`.
 4. ¿Se acabó la cuota de Luna? Puedes añadir hasta tres cuentas de ChatGPT con `agentrelay cuenta nueva openai`; se usa siempre la primera con cuota y `agentrelay cuenta` muestra lo que les queda (la primera tarea de cada día también lo enseña). OpenCode y Antigravity no se tocan. Revisa las [condiciones de OpenAI](MANUAL.md#varias-cuentas-de-chatgpt-openai-123) antes de usar varias cuentas.
 
@@ -82,7 +82,7 @@ agentrelay set routing off --local    # para desactivarlo: se usa siempre el eje
 Cada tarea empieza por el primero disponible de esta lista:
 
 1. Luna con la cuota gratuita de ChatGPT (solo si Codex está conectado con tu cuenta; con clave de API se salta, porque se factura).
-2. Las gratuitas de `routing.freeOrder`: por defecto Antigravity con Gemini (con `agentrelay orden plan pro` se añade Claude Sonnet 5.5), con su cupo semanal.
+2. Las gratuitas de `routing.freeOrder`. Las de Antigravity solo cuentan con `agentrelay set routing.antigravity true`; por defecto está dormido.
 3. La de pago de `routing.paidOrder`: por defecto solo DeepSeek V4.1 Flash de OpenCode Go.
 
 Cada **gratuita** se prueba dos veces seguidas (con 5 s de pausa) si falla por cuota, límite de velocidad o un fallo pasajero de conexión, y a la segunda salta a la siguiente; si el error ya dice cuándo se restablece la cuota, salta sin reintentar y la marca como agotada hasta esa hora. La **IA de pago** se prueba hasta tres veces (pausas de 5 y 15 s) solo ante un fallo pasajero; un error definitivo (saldo, credenciales, modelo inexistente) la detiene a la primera. Si la IA de pago sigue fallando, la tarea **se detiene y se te pregunta qué IA usar**: nunca continúa sola con otra.

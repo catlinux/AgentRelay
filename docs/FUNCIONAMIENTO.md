@@ -72,11 +72,11 @@ El enrutado automático es una opción y viene **apagado**. Con `agentrelay set 
 
 ```
 Luna (cuentas de ChatGPT 1 → 2 → 3)
-  └─▶ Antigravity con Gemini
-        └─▶ Antigravity con Claude Sonnet 5.5   (solo con «agentrelay orden plan pro»)
-              └─▶ IA de pago (DeepSeek por defecto)
-                    └─▶ si también falla: se para y te pregunta
+  └─▶ IA de pago (DeepSeek de OpenCode Go, cuentas Go → Go 2 → Go 3)
+        └─▶ si también falla: se para y te pregunta
 ```
+
+Antigravity queda **dormido** en el enrutado (`routing.antigravity: false`): solo trabaja cuando lo pides. Para que vuelva a entrar tras Luna: `agentrelay set routing.antigravity true`.
 
 Sin enrutado (lo normal, `agentrelay set routing off`) se usa solo el ejecutor de `agentrelay use`.
 
