@@ -4,7 +4,6 @@ Solo lo pendiente. Lo hecho está en [CHANGELOG.md](CHANGELOG.md). Versiones: [S
 
 ## Ahora (lo que toca hacer; `agentrelay status` enseña esta sección)
 
-- [ ] **Incorporar y repartir los dos arreglos de Antigravity hechos el 2026-12-13 desde una sesión de Claude Code de AllLearn** (pedidos por Marc: allí fallaba la delegación del diseño a Gemini): `5b5e637` (la sesión de `agy` guardada en el almacén de credenciales daba «no tiene sesión») y `4a7b8b6` (`--effort` chocaba con los modelos que llevan el esfuerzo en el nombre). Están en `main` sin subir, anotados en CHANGELOG «Sin publicar», con `npm test` en verde. Falta: revisarlos, subirlos (push con el visto bueno de Marc) y ejecutar `agentrelay update` en el PC, el Debian de casa y los VPS. La copia instalada del PC sigue sin ellos.
 
 Necesitan al usuario en casa o una clave:
 
@@ -14,10 +13,10 @@ Necesitan al usuario en casa o una clave:
 - [ ] Probar el flujo de un usuario nuevo (clon limpio, sin configuración previa) y dejarlo documentado. Windows y Linux (Debian) probados en la 0.0.2; falta rehacerlo con la 0.2.
 - [ ] Comprobar en Linux (Debian y VPS) que `executor.network` abre la red del sandbox de Codex; en Windows ya está probado.
 - [ ] **Antigravity: primera tarea real revisada** con `agentrelay use antigravity` (la del Cofre de Kolkar quedó a medias): comprobar el informe, que `watch` muestra los archivos que cambia y el texto real del error cuando se agota un cupo semanal. Después, probar Claude Sonnet 4.6 (`agentrelay use antigravity claude-sonnet-4-6`).
-- [ ] **Pruebas reales de delegación puntual entre orquestadores en los dos sentidos** (Claude→Antigravity y Antigravity→Claude) y del hook `SessionStart`.
+- [ ] **Pruebas reales de delegación puntual entre orquestadores en los dos sentidos** (Claude→Antigravity y Antigravity→Claude) y del hook `SessionStart`. ForgeHost: iniciar sesión de Google en `agy` (`agentrelay login antigravity --device`).
 - [ ] Comprobar en una sesión nueva de Antigravity que el hook `SessionStart` de `~/.gemini/config/hooks.json` se ejecuta e inyecta el relevo; Antigravity no admite el recordatorio de delegar al editar (su `PreToolUse` exige `decision`).
 - [ ] Antigravity: `agy` avisa de que `--mode plan` no hace nada con `--disable-slash-commands` (la consulta y la revisión cruzada dependen de la copia temporal para el solo lectura); decidir si se quita ese indicador.
-- [ ] Repo `dotclaude` (permiso aparte): generar `~/.gemini/config/GEMINI.md` con las reglas globales y actualizar la copia del bloque de AgentRelay de su `CLAUDE.base.md`; después, `sincronizar.sh` y `agentrelay update` cuando se suba esta rama.
+- [ ] Repo `dotclaude` (permiso aparte): generar `~/.gemini/config/GEMINI.md` con las reglas globales. La copia del bloque de AgentRelay (`claude/agentrelay-global.md`) ya está al día (dotclaude 0.14.1); hay que actualizarla cada vez que cambie el bloque de `agentrelay setup`.
 - [ ] Antigravity en Windows: instalador, ruta de `agy` y `login antigravity`.
 - [ ] Antigravity: buscar cómo leer la cuota sin abrir `agy` (hoy solo `/usage` dentro; `-p "/usage"` no sirve). Varias cuentas: `agy` no permite cambiar su carpeta de sesión.
 - [ ] Varias cuentas de ChatGPT: comprobar con un caso real el cambio de cuenta al agotarse la cuota en plena tarea.
