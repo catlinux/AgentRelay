@@ -109,6 +109,7 @@ test('valida estrictamente las familias de opciones y señala el archivo y la cl
       [{ routing: { paidOrder: ['openai:model'] } }, 'routing.paidOrder'],
       [{ routing: { paidOrder: ['codex:'] } }, 'routing.paidOrder'],
       [{ routing: { maxSwitches: 21 } }, 'routing.maxSwitches'],
+      [{ routing: { antigravity: 'si' } }, 'routing.antigravity'],
     ];
     for (const [value, key] of invalidValues) {
       writeFileSync(file, JSON.stringify(value));
@@ -127,11 +128,12 @@ test('routing tiene valores predeterminados y acepta valores válidos', () => {
       paidOrder: ['opencode:opencode-go/deepseek-v4.1-flash'],
       maxSwitches: 5,
       antigravityPlan: 'free',
+      antigravity: false,
     });
-    writeFileSync(file, JSON.stringify({ routing: { mode: 'auto', freeOrder: ['opencode:provider/free'], paidOrder: ['codex:gpt-6-luna', 'opencode:provider/paid'], maxSwitches: 0 } }));
+    writeFileSync(file, JSON.stringify({ routing: { mode: 'auto', freeOrder: ['opencode:provider/free'], paidOrder: ['codex:gpt-6-luna', 'opencode:provider/paid'], maxSwitches: 0, antigravity: true } }));
     const result = loadConfig({ cwd: dir, home: path.join(dir, 'home') });
     assert.deepEqual(result.config.routing, {
-      mode: 'auto', freeOrder: ['opencode:provider/free'], paidOrder: ['codex:gpt-6-luna', 'opencode:provider/paid'], maxSwitches: 0, antigravityPlan: 'free',
+      mode: 'auto', freeOrder: ['opencode:provider/free'], paidOrder: ['codex:gpt-6-luna', 'opencode:provider/paid'], maxSwitches: 0, antigravityPlan: 'free', antigravity: true,
     });
     assert.ok(!result.warnings.some((warning) => warning.includes('routing')));
     writeFileSync(file, JSON.stringify({ routing: { freeOrder: ['codex:model'] } }));

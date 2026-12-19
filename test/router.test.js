@@ -34,7 +34,7 @@ test('con antigravityPlan pro y el orden por defecto añade Claude Sonnet 5.5', 
   const entries = routeEntries({
     config: {
       executor: { type: 'opencode', model: 'configured' },
-      routing: { freeOrder: ['antigravity:auto'], antigravityPlan: 'pro', paidOrder: [] },
+      routing: { freeOrder: ['antigravity:auto'], antigravityPlan: 'pro', antigravity: true, paidOrder: [] },
     },
   });
   const antigravity = entries.filter((entry) => entry.type === 'antigravity');
@@ -45,7 +45,7 @@ test('con antigravityPlan pro y el orden por defecto añade Claude Sonnet 5.5', 
   const free = routeEntries({
     config: {
       executor: { type: 'opencode' },
-      routing: { freeOrder: ['antigravity:auto'], antigravityPlan: 'free', paidOrder: [] },
+      routing: { freeOrder: ['antigravity:auto'], antigravityPlan: 'free', antigravity: true, paidOrder: [] },
     },
   });
   assert.match(free.find((entry) => entry.key === 'antigravity:auto').label, /cuota semanal gratuita de Google/);
@@ -62,6 +62,20 @@ test('con antigravityPlan pro se respeta un freeOrder personalizado', () => {
     entries.filter((entry) => !entry.paid && entry.type !== 'codex').map((entry) => entry.key),
     ['opencode:provider/free-a'],
   );
+});
+
+test('routeEntries omite Antigravity salvo con routing.antigravity true', () => {
+  const base = {
+    executor: { type: 'opencode', model: 'configured' },
+    routing: { freeOrder: ['antigravity:auto', 'opencode:provider/free-a'], paidOrder: [] },
+  };
+  for (const routing of [base.routing, { ...base.routing, antigravity: false }]) {
+    const entries = routeEntries({ config: { ...base, routing } });
+    assert.ok(!entries.some((entry) => entry.type === 'antigravity'));
+    assert.deepEqual(entries.map((entry) => entry.key), ['codex:gpt-6-luna', 'opencode:provider/free-a']);
+  }
+  const activo = routeEntries({ config: { ...base, routing: { ...base.routing, antigravity: true } } });
+  assert.deepEqual(activo.map((entry) => entry.key), ['codex:gpt-6-luna', 'antigravity:auto', 'opencode:provider/free-a']);
 });
 
 test('routeEntries mantiene freeOrder con cualquier esfuerzo', () => {

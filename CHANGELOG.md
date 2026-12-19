@@ -54,6 +54,7 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ### Cambiado
 
+- **Antigravity queda dormido en el enrutado automático por defecto (`routing.antigravity: false`)**: sigue disponible a petición (`executor` en la tarea, consulta, `agentrelay use antigravity`).
 - **Antigravity ya no usa Claude Sonnet 4.6 ni GPT-OSS** (retirados de Antigravity): el orden gratuito por defecto es solo `["antigravity:auto"]` y esas entradas en una configuración existente se ignoran con un aviso. Se ha actualizado la documentación.
 - **`agentrelay cuenta` pide el proveedor:** `cuenta nueva openai`, `cuenta openai <n>` y `cuenta quitar openai <n>`. Las formas sin proveedor (`cuenta nueva`, `cuenta <n>`, `cuenta quitar <n>`) fallan e indican la nueva.
 - `agentrelay cuenta`, `orden` y `cuota` identifican las cuentas de ChatGPT como «OpenAI 1/2/3»: `orden` muestra el estado guardado de cada una bajo la entrada de ChatGPT, `cuota` y `orden` señalan las sesiones caducadas y `cuenta` ya no habla de una cuenta «en uso», porque las tareas usan la primera disponible.

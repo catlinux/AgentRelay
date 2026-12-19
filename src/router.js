@@ -49,6 +49,7 @@ export function routeEntries({ config } = {}) {
   keys.add(luna.key);
   // Con el plan Google AI Pro, el orden por defecto añade Claude Sonnet 5.5; un orden propio se respeta.
   const plan = config.routing?.antigravityPlan === 'pro' ? 'pro' : 'free';
+  const antigravityActiva = config.routing?.antigravity === true;
   const configuredOrder = config.routing?.freeOrder ?? defaultFreeOrder('free');
   const defaultOrder = defaultFreeOrder('free');
   const freeOrder = plan === 'pro' && configuredOrder.length === defaultOrder.length
@@ -61,7 +62,9 @@ export function routeEntries({ config } = {}) {
     const key = `${type}:${model}`;
     if (keys.has(key)) continue;
     // Antigravity: cuota semanal de la cuenta de Google, con un cupo para Gemini y otro para Claude y GPT.
+    // Queda dormido en el enrutado automático salvo que routing.antigravity sea true.
     if (type === 'antigravity') {
+      if (!antigravityActiva) continue;
       const group = quotaGroup(model);
       const nombre = `Antigravity ${model === 'auto' ? 'Gemini' : model}`;
       entries.push({

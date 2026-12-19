@@ -36,16 +36,29 @@ function entorno() {
   };
 }
 
-test('sin argumentos muestra el orden efectivo: Luna gratis, Antigravity gratis y pago', async () => {
+test('sin argumentos muestra el orden efectivo con Antigravity dormido: Luna gratis y pago', async () => {
   const env = entorno();
   try {
     writeFileSync(path.join(env.home, 'config.json'), '{\n  "routing": {\n    "mode": "auto"\n  }\n}\n');
     assert.equal(await env.ejecutar(), 0);
     const texto = env.texto();
+    assert.match(texto, /Antigravity en el enrutado: dormido \(para activarlo: agentrelay set routing\.antigravity true\)/);
     assert.match(texto, /1\. Luna · cuenta de ChatGPT \(Codex\) · gratis · disponible · sin uso registrado/);
+    assert.match(texto, /2\. DeepSeek Flash · suscripción de OpenCode Go · de pago · disponible · sin uso registrado/);
+    assert.doesNotMatch(texto, /Antigravity · cuenta de Google/);
+    assert.doesNotMatch(texto, /3\. /);
+  } finally { env.limpiar(); }
+});
+
+test('con routing.antigravity true Antigravity vuelve al enrutado y se muestra activo', async () => {
+  const env = entorno();
+  try {
+    writeFileSync(path.join(env.home, 'config.json'), '{\n  "routing": {\n    "mode": "auto",\n    "antigravity": true\n  }\n}\n');
+    assert.equal(await env.ejecutar(), 0);
+    const texto = env.texto();
+    assert.match(texto, /Antigravity en el enrutado: activo/);
     assert.match(texto, /2\. Antigravity · cuenta de Google \(Gemini\) · gratis · disponible · sin uso registrado/);
     assert.match(texto, /3\. DeepSeek Flash · suscripción de OpenCode Go · de pago · disponible · sin uso registrado/);
-    assert.doesNotMatch(texto, /4\. /);
   } finally { env.limpiar(); }
 });
 
@@ -168,6 +181,7 @@ test('reset vuelve al orden por defecto y los comentarios del archivo se conserv
 test('plan pro lo guarda, la vista lo muestra y reset lo conserva', async () => {
   const env = entorno();
   try {
+    writeFileSync(path.join(env.home, 'config.json'), '{\n  "routing": {\n    "antigravity": true\n  }\n}\n');
     assert.equal(await env.ejecutar('plan', 'pro'), 0, env.errores.join('\n'));
     assert.equal(env.config().routing.antigravityPlan, 'pro');
     assert.match(env.texto(), /Plan de Antigravity: Google AI Pro/);

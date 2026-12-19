@@ -7,6 +7,7 @@ export const SETTING_ALIASES = Object.freeze({
   'validation.timeoutSeconds': 'validation.timeoutSeconds',
   routing: 'routing.mode', 'routing.mode': 'routing.mode',
   'routing.maxSwitches': 'routing.maxSwitches',
+  'routing.antigravity': 'routing.antigravity', 'antigravity-en-ruta': 'routing.antigravity',
   'revision-cruzada': 'policy.crossReview', 'policy.crossReview': 'policy.crossReview',
   revisor: 'policy.crossReviewer', 'policy.crossReviewer': 'policy.crossReviewer',
 });
@@ -29,6 +30,10 @@ export function parseSettingValue(key, value) {
   }
   if (canonical === 'executor.apiFallback') {
     if (!/^(true|false)$/i.test(value.trim())) throw new Error('executor.apiFallback debe ser true o false.');
+    return { value: value.trim().toLowerCase() === 'true' };
+  }
+  if (canonical === 'routing.antigravity') {
+    if (!/^(true|false)$/i.test(value.trim())) throw new Error('routing.antigravity debe ser true o false.');
     return { value: value.trim().toLowerCase() === 'true' };
   }
   if (canonical === 'routing.mode') {

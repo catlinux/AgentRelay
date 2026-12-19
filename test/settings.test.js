@@ -35,6 +35,11 @@ test('routing admite alias y valida sus ajustes', () => {
   assert.throws(() => parseSettingValue('routing.mode', 'si'), /off o auto/);
   assert.throws(() => parseSettingValue('routing.maxSwitches', '21'), /entero entre 0 y 20/);
   assert.throws(() => parseSettingValue('routing.maxSwitches', '1.5'), /entero entre 0 y 20/);
+  assert.equal(canonicalSetting('routing.antigravity'), 'routing.antigravity');
+  assert.equal(canonicalSetting('antigravity-en-ruta'), 'routing.antigravity');
+  assert.deepEqual(parseSettingValue('routing.antigravity', 'true'), { value: true });
+  assert.deepEqual(parseSettingValue('antigravity-en-ruta', 'FALSE'), { value: false });
+  assert.throws(() => parseSettingValue('routing.antigravity', 'si'), /true o false/);
 });
 
 test('set routing auto --local actualiza la configuración del proyecto', () => {

@@ -128,7 +128,7 @@ test('antigravity: argumentos, lectura del JSON final y grupo de cuota', async (
 });
 
 test('enrutado: Antigravity va detrás de Luna con un cupo por grupo de modelos', () => {
-  const entries = routeEntries({ config: config({ freeOrder: ['antigravity:auto', 'antigravity:claude-sonnet'] }) });
+  const entries = routeEntries({ config: config({ antigravity: true, freeOrder: ['antigravity:auto', 'antigravity:claude-sonnet'] }) });
   assert.deepEqual(entries.slice(1, 3).map((e) => [e.key, e.quotaId, e.paid]), [
     ['antigravity:auto', 'antigravity:gemini', false],
     ['antigravity:claude-sonnet', 'antigravity:claude', false],

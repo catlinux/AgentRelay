@@ -46,6 +46,7 @@ async function mostrar(loaded, out, now = new Date()) {
   const { routing } = loaded.config;
   out(`Orden del enrutado (routing.mode: ${routing.mode})`);
   out(`Plan de Antigravity: ${routing.antigravityPlan === 'pro' ? 'Google AI Pro' : 'gratuito'}`);
+  out(`Antigravity en el enrutado: ${routing.antigravity === true ? 'activo' : 'dormido (para activarlo: agentrelay set routing.antigravity true)'}`);
   if (routing.mode !== 'auto') {
     out('  El enrutado está apagado: se usa solo el ejecutor de "agentrelay use". Para activarlo: agentrelay set routing auto');
   }

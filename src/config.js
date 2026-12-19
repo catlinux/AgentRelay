@@ -52,6 +52,8 @@ export const DEFAULT_CONFIG = Object.freeze({
     maxSwitches: 5,
     // free | pro: el plan pro añade Claude Sonnet 5.5 al orden gratuito por defecto.
     antigravityPlan: 'free',
+    // false deja Antigravity dormido en el enrutado automático; true lo incluye en freeOrder.
+    antigravity: false,
   },
   // Ajustes que sustituyen a la política por defecto (ver src/policy.js).
   policy: {},
@@ -226,7 +228,7 @@ const KNOWN = {
   '': ['executor', 'validation', 'routing', 'policy', 'report', 'profiles'],
   executor: ['type', 'command', 'provider', 'model', 'thinking', 'timeoutSeconds', 'extraArgs', 'network', 'sandbox', 'apiFallback'],
   validation: ['commands', 'timeoutSeconds'],
-  routing: ['mode', 'freeOrder', 'paidOrder', 'maxSwitches', 'antigravityPlan'],
+  routing: ['mode', 'freeOrder', 'paidOrder', 'maxSwitches', 'antigravityPlan', 'antigravity'],
   policy: ['review', 'maxRetries', 'autoFix', 'requireValidation', 'selfReview', 'skipPassMaxFiles', 'crossReview', 'crossReviewer'],
   'policy.selfReview': COMPLEXITIES,
   report: ['maxDiffChars', 'maxOutputChars'],
@@ -320,6 +322,7 @@ export function loadConfig({ cwd = process.cwd(), configPath, overrides, home } 
   if (!Array.isArray(config.routing.freeOrder) || !config.routing.freeOrder.every((v) => typeof v === 'string' && /^(opencode|antigravity):\S+$/.test(v))) invalid('routing.freeOrder', 'debe ser una lista de entradas antigravity:modelo u opencode:modelo válidas');
   if (!Array.isArray(config.routing.paidOrder) || !config.routing.paidOrder.every((v) => typeof v === 'string' && /^(opencode|codex|codex-api):\S+$/.test(v))) invalid('routing.paidOrder', 'debe ser una lista de entradas tipo:modelo válidas');
   if (!Number.isInteger(config.routing.maxSwitches) || config.routing.maxSwitches < 0 || config.routing.maxSwitches > 20) invalid('routing.maxSwitches', 'debe ser un entero entre 0 y 20');
+  if (typeof config.routing.antigravity !== 'boolean') invalid('routing.antigravity', 'debe ser booleano');
   for (const key of ['report.maxDiffChars', 'report.maxOutputChars']) { const n = config.report[key.split('.')[1]]; if (!Number.isInteger(n) || n <= 0) invalid(key, 'debe ser un entero positivo'); }
   if (!Array.isArray(config.validation.commands) || !config.validation.commands.every((v) => typeof v === 'string')) invalid('validation.commands', 'debe ser una lista de textos');
   if (config.policy.review !== undefined && !POLICY_REVIEWS.includes(config.policy.review)) invalid('policy.review', `debe ser ${POLICY_REVIEWS.join(', ')}`);

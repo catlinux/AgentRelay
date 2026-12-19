@@ -65,6 +65,7 @@ export function configTemplate({ scope } = {}) {
   lines.push(...option('paidOrder', DEFAULT_CONFIG.routing.paidOrder, 'Entradas de pago en formato tipo:modelo; los tipos admitidos son opencode, codex y codex-api (Codex con la clave de agentrelay login --api). Por defecto solo DeepSeek Flash de OpenCode Go; cámbiala con "agentrelay orden pago <nombre>". Si falla la última entrada, la tarea se detiene y se pregunta qué IA usar.', 'lista de entradas tipo:modelo', 'ordena los ejecutores de pago según tu preferencia.', '    '));
   lines.push(...option('maxSwitches', DEFAULT_CONFIG.routing.maxSwitches, 'Número máximo de cambios de ejecutor por ejecución.', 'entero entre 0 y 20', 'reduce el valor para limitar los cambios durante una tarea.', '    '));
   lines.push(...option('antigravityPlan', DEFAULT_CONFIG.routing.antigravityPlan, 'Plan de Antigravity: free solo permite Gemini; pro (Google AI Pro) añade Claude Sonnet 5.5 al orden gratuito por defecto con el cupo de tu suscripción.', 'free o pro', 'usa pro si tienes la suscripción Google AI Pro; cámbialo con "agentrelay orden plan pro".', '    '));
+  lines.push(...option('antigravity', DEFAULT_CONFIG.routing.antigravity, 'Con false, Antigravity queda dormido en el enrutado automático y no se prueba en freeOrder. Sigue disponible a petición (executor en la tarea, consulta, agentrelay use antigravity).', 'booleano', 'actívalo con agentrelay set routing.antigravity true si quieres que vuelva al enrutado automático.', '    '));
   lines.push('  // },');
 
   lines.push('', '  // ── Política ──');
