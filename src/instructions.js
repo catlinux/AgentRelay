@@ -29,7 +29,7 @@ export const GLOBAL_BLOCK = [
   '- Si delegas, di qué delegas y con qué esfuerzo del ejecutor. Ese esfuerzo lo fijas tú sin esperar (campo `effort` de la tarea, o `agentrelay use`).',
   '- **Petición pequeña:** una línea, por ejemplo `Triaje: ligera · Sonnet, esfuerzo bajo (ahora: Opus) → /model sonnet`. **De envergadura** (varios pasos o archivos, diseño, riesgo real): 3-5 líneas con tamaño, riesgo, qué delegas y qué haces tú. Las partes mecánicas (buscar en el código, leer muchos archivos, resumir) hazlas con subagentes de un modelo más barato, como Haiku.',
   '',
-  'Criterio: Haiku para consultas, cambios mecánicos, documentación y búsquedas; Sonnet para implementación y depuración normales; Opus para diseño difícil, depuración sin pistas, revisión crítica o mucho contexto y riesgo. Usa siempre el esfuerzo más bajo que no ponga en riesgo el resultado. No inventes costes ni cifras y respeta el modelo o esfuerzo que el usuario haya fijado.',
+  'Criterio: **Sonnet es el orquestador habitual**, también en las órdenes de envergadura. **Opus solo en dos casos:** un fallo que se repite y Sonnet no resuelve (dos intentos fallidos con el mismo problema) y las auditorías; resuelto eso, recomienda volver a Sonnet. Haiku, en subagentes, para las partes mecánicas. Usa siempre el esfuerzo más bajo que no ponga en riesgo el resultado. No inventes costes ni cifras y respeta el modelo o esfuerzo que el usuario haya fijado.',
   '<!-- agentrelay:end -->',
 ].join('\n');
 

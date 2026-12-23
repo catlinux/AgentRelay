@@ -5,6 +5,8 @@ Solo lo pendiente. Lo hecho está en [CHANGELOG.md](CHANGELOG.md). Versiones: [S
 ## Ahora (lo que toca hacer; `agentrelay status` enseña esta sección)
 
 
+- [x] Triaje: Sonnet como orquestador habitual; Opus solo ante fallos repetidos que no resuelva y para auditorías (2026-12-23).
+
 Necesitan al usuario en casa o una clave:
 
 - [ ] Probar `agentrelay start` en Taller con el orquestador y ajustar lo que falle.
